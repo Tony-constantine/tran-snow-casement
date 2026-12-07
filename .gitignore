@@ -1,0 +1,29 @@
+# 构建产物
+bin/
+obj/
+
+# IDE
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+
+# 本地配置与密钥
+.env
+.env.*
+*.env
+!.env.example
+
+# 按项目约定：任务临时文件夹保留在本地，不入库
+*临时文件/
+
+# 发布产物
+/dist/
+/publish/
+
+# 系统文件
+Thumbs.db
+desktop.ini
+.DS_Store
