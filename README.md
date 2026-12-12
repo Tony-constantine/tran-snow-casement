@@ -4,7 +4,7 @@
 
 TranSnow Casement 是基于 TranSnow v3.0.9 改造的 Windows 桌面翻译器。原文与译文并排或上下显示，支持托盘、全局快捷键、布局预设、本地 Ollama 及 OpenAI 兼容服务。
 
-TranSnow v3.0.9 位于 `Q:\Graduate_Project\TranSnow`，目标框架是 .NET 8。TranSnow Casement 的代码、解决方案和构建产物均位于 `Q:\TranSnowCasement`，目标框架是 .NET 10。
+TranSnow v3.0.9 是 Casement 的上游原型，目标框架是 .NET 8。Casement 的代码、解决方案和构建产物都在本仓库内，目标框架是 .NET 10。
 
 ## 使用
 
@@ -21,7 +21,7 @@ Windows x64 自包含程序位于 `dist\v1.0.0\win-x64\TranSnow Casement.exe`。
 
 ## 构建
 
-需要 .NET 10 SDK。在 `Q:\TranSnowCasement` 执行。
+需要 .NET 10 SDK。在仓库根目录执行。
 
 ```powershell
 . .\scripts\build-local-environment.ps1
@@ -42,4 +42,4 @@ dotnet (Join-Path $env:ArtifactsPath 'bin/TranSnowCasement.Tests/release/TranSno
 | `prototype` | 定稿交互原型快照 |
 | `docs` | 设计、迁移、发布与验收记录 |
 
-产品定位为独立的 TranSnow 系列桌面工具。仓库许可待定，公开前确认。
+产品定位为独立的 TranSnow 系列桌面工具。许可协议待定，补齐前默认保留全部权利。
