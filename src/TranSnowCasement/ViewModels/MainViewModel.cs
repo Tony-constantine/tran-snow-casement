@@ -57,7 +57,17 @@ namespace TranSnowCasement.ViewModels
         private bool _prioritizeDatabaseQuery = true;
         
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CurrentIcon))]
         private string _currentProviderName = "Ollama";
+
+        public string CurrentIcon
+        {
+            get
+            {
+                var provider = _configService.CurrentConfig.Providers.FirstOrDefault(p => p.Name == CurrentProviderName);
+                return ProviderBrand.Resolve(provider?.BrandId, provider?.BaseUrl, provider?.ProviderType ?? "").Icon;
+            }
+        }
 
         [ObservableProperty]
         private ModelOption _selectedModelOption = new ModelOption();
@@ -108,6 +118,8 @@ namespace TranSnowCasement.ViewModels
 
         public bool HasSelectedHistoryItems => SelectedHistoryItems.Count > 0;
 
+        [ObservableProperty] private bool _hasHistoryFilter;
+        public string HistoryCountLabel => LocalizationService.Format("HistoryTotal", HistoryTotalCount);
         public string SelectedHistorySummary => HasSelectedHistoryItems
             ? LocalizationService.Format("MainSelectedFormat", SelectedHistoryItems.Count)
             : LocalizationService.Get("MainNoSelection");
@@ -160,6 +172,7 @@ namespace TranSnowCasement.ViewModels
             var config = _configService.CurrentConfig;
 
             CurrentProviderName = config.SelectedProvider;
+            OnPropertyChanged(nameof(CurrentIcon));
             SelectedTargetLanguage = config.DefaultTargetLanguage;
             PrioritizeDatabaseQuery = config.PrioritizeDatabaseQuery;
             HistoryKeyword = config.HistoryKeyword ?? string.Empty;
@@ -399,6 +412,7 @@ namespace TranSnowCasement.ViewModels
 
         partial void OnHistoryTotalCountChanged(int value)
         {
+            OnPropertyChanged(nameof(HistoryCountLabel));
             OnPropertyChanged(nameof(HistoryTotalPages));
             OnPropertyChanged(nameof(HistoryPageDisplay));
             OnPropertyChanged(nameof(CanHistoryPrevious));
@@ -430,13 +444,13 @@ namespace TranSnowCasement.ViewModels
         }
 
         [RelayCommand]
-        private async Task Translate()
+        private async Task Translate(CancellationToken token)
         {
             if (string.IsNullOrWhiteSpace(InputText)) return;
 
             LogHistoryFlow($"Translate start. Provider={CurrentProviderName}, Model={SelectedModel}, Target={SelectedTargetLanguage}, InputLength={InputText.Length}");
             IsLoading = true;
-            OutputText = "Translating...";
+            OutputText = string.Empty;
 
             var source = InputText;
             var target = SelectedTargetLanguage;
@@ -458,6 +472,7 @@ namespace TranSnowCasement.ViewModels
                     {
                         HistoryError = LocalizationService.Get("HistoryQueryFailed");
                     }
+                    token.ThrowIfCancellationRequested();
                     cached = TranslationOutputCleaner.Clean(cached, source);
                     if (!string.IsNullOrWhiteSpace(cached) && databaseVersion == _configService.StorageRevision)
                     {
@@ -470,8 +485,12 @@ namespace TranSnowCasement.ViewModels
                 {
                     SourceText = source,
                     TargetLanguage = target,
-                    Model = model
+                    Model = model,
+                    Preview = _configService.CurrentConfig.StreamTranslations && !_configService.CurrentConfig.ReduceMotion
+                        ? partial => { if (!token.IsCancellationRequested) OutputText = partial; } : null,
+                    Cancellation = token
                 });
+                token.ThrowIfCancellationRequested();
                 if (!result.IsSuccess)
                 {
                     OutputText = $"Error: {result.Error}";
@@ -483,6 +502,10 @@ namespace TranSnowCasement.ViewModels
                 {
                     await AddHistoryEntryAsync(source, OutputText, target, model, provider, databaseVersion);
                 }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                OutputText = string.Empty;
             }
             catch (Exception ex)
             {
@@ -538,6 +561,7 @@ namespace TranSnowCasement.ViewModels
         [RelayCommand]
         private void Clear()
         {
+            if (IsLoading) TranslateCommand.Cancel();
             InputText = string.Empty;
             OutputText = string.Empty;
         }
@@ -735,6 +759,7 @@ namespace TranSnowCasement.ViewModels
             var activeId = preferredLayoutId ?? _layoutPresetService.ActiveLayoutId ?? ActiveLayoutPreset?.Id;
             ActiveLayoutPreset = System.Linq.Enumerable.FirstOrDefault(LayoutPresets, layout => layout.Id == activeId)
                 ?? _layoutPresetService.GetActiveLayout()
+                ?? LayoutPresets.FirstOrDefault(p => p.Id == "compare-horizontal-history")
                 ?? System.Linq.Enumerable.FirstOrDefault(LayoutPresets)
                 ?? new LayoutPreset();
             IsHistoryVisible = ActiveLayoutPreset.HistoryVisible;
@@ -833,7 +858,9 @@ namespace TranSnowCasement.ViewModels
         }
 
         [RelayCommand]
-        private void OpenSettings()
+        private void OpenSettings() => ShowPreferences(false);
+
+        public void ShowPreferences(bool appearance)
         {
             var revision = _configService.StorageRevision;
             var settingsWindow = new Views.SettingsWindow(_configService);
@@ -841,6 +868,7 @@ namespace TranSnowCasement.ViewModels
             {
                 settingsWindow.Owner = owner;
             }
+            if (appearance) settingsWindow.SelectAppearance();
             var saved = settingsWindow.ShowDialog() == true;
             if (saved || revision != _configService.StorageRevision)
             {
@@ -1040,11 +1068,25 @@ namespace TranSnowCasement.ViewModels
                 }
                 if (version != _historyRequestVersion || token.IsCancellationRequested) return;
 
+                HasHistoryFilter = !string.IsNullOrWhiteSpace(keyword) || date != null || todayOnly ||
+                    !string.IsNullOrEmpty(provider) || !string.IsNullOrEmpty(model);
                 HistoryItems.Clear();
                 foreach (var item in result.Items)
                 {
                     // Detached display rows only; stored historical text is unchanged.
                     item.TranslatedText = TranslationOutputCleaner.Clean(item.TranslatedText, item.SourceText);
+                    if (HistoryItems.Count == 0 || HistoryItems[^1].CreatedAt.Date != item.CreatedAt.Date)
+                    {
+                        var day = item.CreatedAt.Date;
+                        item.DateHeading = day == DateTime.Today ? LocalizationService.Get("MainToday")
+                            : day == DateTime.Today.AddDays(-1) ? LocalizationService.Get("Yesterday")
+                            : day.ToString("yyyy-MM-dd");
+                    }
+                    else item.DateHeading = null;
+                    var brandConfig = _configService.CurrentConfig.Providers.FirstOrDefault(p => p.Name == item.Provider);
+                    item.ProviderIcon = brandConfig != null ? ProviderBrand.Resolve(brandConfig.BrandId, brandConfig.BaseUrl, brandConfig.ProviderType).Icon
+                        : ProviderBrand.All.FirstOrDefault(b => b.Id.Equals(item.Provider, StringComparison.OrdinalIgnoreCase))?.Icon
+                        ?? ProviderBrand.All[0].Icon;
                     HistoryItems.Add(item);
                 }
                 HistoryTotalCount = result.Total;

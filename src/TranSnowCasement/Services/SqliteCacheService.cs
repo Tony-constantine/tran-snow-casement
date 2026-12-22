@@ -22,22 +22,35 @@ namespace TranSnowCasement.Services
         private const long NoMatch = 3 * RankStride;
         private readonly object _gate = new();
 
+        public const string DefaultDatabasePath = @"Q:\TranSnowEmber\data\history.sqlite3";
+        private readonly string? _legacyPath;
         public string DatabasePath { get; }
 
         public SqliteCacheService(string? databasePath = null, bool initialize = true)
         {
-            DatabasePath = Path.GetFullPath(databasePath ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "TranSnowCasement", "data", "history.sqlite3"));
+            DatabasePath = Path.GetFullPath(databasePath ?? DefaultDatabasePath);
+            if (databasePath == null)
+                _legacyPath = Path.Combine(ConfigService.DefaultDataDirectory, "data", "history.sqlite3");
             if (initialize)
             {
                 TryInitializeDatabase(out _);
             }
         }
 
+        internal static void ImportPreviousHistory(string? source, string destination)
+        {
+            if (source == null || File.Exists(destination)) return;
+            try { File.GetAttributes(source); }
+            catch (FileNotFoundException) { return; }
+            catch (DirectoryNotFoundException) { return; }
+            // Validate the snapshot, including committed WAL pages, before the atomic rename.
+            CopyDatabaseToNewFile(source, destination);
+        }
+
         public bool TryInitializeDatabase(out string error) => TryStorageAction(() =>
         {
             Directory.CreateDirectory(Path.GetDirectoryName(DatabasePath)!);
+            ImportPreviousHistory(_legacyPath, DatabasePath);
             using var connection = Open(DatabasePath, SqliteOpenMode.ReadWriteCreate);
             using (var transaction = connection.BeginTransaction())
             using (var command = connection.CreateCommand())

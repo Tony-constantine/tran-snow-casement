@@ -326,7 +326,7 @@ namespace TranSnowCasement.Services
                     InputRatio = 0.5,
                     OutputRatio = 0.5,
                     HistoryVisible = true,
-                    HistoryWidth = 300,
+                    HistoryWidth = 324,
                     WindowWidth = 1280,
                     WindowHeight = 760
                 },
@@ -339,9 +339,9 @@ namespace TranSnowCasement.Services
                     InputRatio = 0.5,
                     OutputRatio = 0.5,
                     HistoryVisible = true,
-                    HistoryWidth = 280,
+                    HistoryWidth = 324,
                     WindowWidth = 1280,
-                    WindowHeight = 720
+                    WindowHeight = 760
                 },
                 new()
                 {
@@ -381,6 +381,19 @@ namespace TranSnowCasement.Services
                     HistoryWidth = 260,
                     WindowWidth = 760,
                     WindowHeight = 520
+                },
+                new()
+                {
+                    Id = "input-focused",
+                    Name = "Focus",
+                    Kind = LayoutPresetKind.BuiltIn,
+                    InputOutputOrientation = InputOutputOrientation.Horizontal,
+                    InputRatio = .62,
+                    OutputRatio = .38,
+                    HistoryVisible = false,
+                    HistoryWidth = 324,
+                    WindowWidth = 1280,
+                    WindowHeight = 760
                 }
             };
         }

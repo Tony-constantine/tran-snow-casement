@@ -19,10 +19,10 @@ namespace TranSnowCasement
 {
     public partial class MainWindow : Window
     {
-        private const double SplitterSize = 6;
+        private const double SplitterSize = 16;
         private const int WmSysCommand = 0x112;
         private const int ScSize = 0xF000;
-        private const double DefaultHistoryWidth = 300;
+        private const double DefaultHistoryWidth = 324;
         private double _lastHistoryWidth = DefaultHistoryWidth;
         private MainViewModel? _viewModel;
         private readonly ConfigService _configService;
@@ -59,6 +59,14 @@ namespace TranSnowCasement
         {
             _configService = configService;
             InitializeComponent();
+            WorkArea.SizeChanged += (_, _) => FitWorkspace();
+            OutputCard.SizeChanged += (_, args) =>
+            {
+                if (args.WidthChanged) SetPanelTools(InputOutputSplitter.ResizeDirection != GridResizeDirection.Columns);
+            };
+            Closed += (_, _) => StopReading();
+            IsVisibleChanged += (_, _) => { if (!IsVisible) StopReading(); };
+            Activated += (_, _) => RefreshTools();
             ThemeService.ApplyTo(this, configService.CurrentConfig.ThemeMode);
             _windowStateSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
             _windowStateSaveTimer.Tick += (_, _) =>
@@ -112,10 +120,17 @@ namespace TranSnowCasement
         private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && _viewModel != null)
+            {
+                _viewModel.IsHistoryVisible = true;
+                Dispatcher.BeginInvoke(new Action(() => { SearchBox.Focus(); SearchBox.SelectAll(); }));
+                e.Handled = true;
+                return;
+            }
             if (key == Key.Escape)
             {
                 e.Handled = true;
-                foreach (var combo in new[] { ModelComboBox, HistoryProviderSelector, HistoryModelSelector })
+                foreach (var combo in new[] { TargetLanguage, ModelComboBox, HistoryProviderSelector, HistoryModelSelector })
                 {
                     if (combo.IsDropDownOpen)
                     {
@@ -154,19 +169,184 @@ namespace TranSnowCasement
 
         private void UpdateToolbarLayout()
         {
-            var compact = ActualWidth < 730;
-            Grid.SetRow(TranslationSelectors, compact ? 1 : 0);
-            Grid.SetColumn(TranslationSelectors, compact ? 0 : 1);
-            Grid.SetColumnSpan(TranslationSelectors, compact ? 3 : 1);
-            TranslationSelectors.Margin = compact ? new Thickness(0, 8, 0, 0) : new Thickness(14, 0, 4, 0);
-            LayoutIndicator.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            HistoryColumn.MaxWidth = Math.Max(200, (ActualWidth - 38) * 0.46);
+            TranslationSelectors.Width = Math.Clamp(ActualWidth - 545, 194, 330);
+            BrandName.Visibility = ActualWidth < 870 ? Visibility.Collapsed : Visibility.Visible;
+            HistoryColumn.MaxWidth = Math.Max(264, Math.Min(460, ActualWidth - 495));
+            MaxIcon.SetResourceReference(TagProperty, WindowState == WindowState.Maximized ? "Casement.Copy" : "Casement.Square");
+            Grid.SetColumnSpan(TranslationSelectors, 1);
+            FitWorkspace();
+        }
 
-            var stackFooter = ActualWidth < 630;
-            Grid.SetRow(FooterActions, stackFooter ? 1 : 0);
-            Grid.SetColumn(FooterActions, stackFooter ? 0 : 2);
-            Grid.SetColumnSpan(FooterActions, stackFooter ? 3 : 1);
-            FooterActions.Margin = stackFooter ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+        private void FitWorkspace()
+        {
+            var narrow = WorkArea.ActualWidth < 670;
+            WorkspaceTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+            HistoryTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+            StatusGroup.Visibility = WorkArea.ActualWidth < 476 ? Visibility.Collapsed : Visibility.Visible;
+            if (_viewModel?.ActiveLayoutPreset is not { } preset || WorkArea.ActualWidth < 10) return;
+            var horizontal = preset.InputOutputOrientation == InputOutputOrientation.Horizontal && WorkArea.ActualWidth >= 550;
+            SetPanelTools(!horizontal);
+            ReflectLayout(horizontal);
+            if (horizontal != (InputOutputSplitter.ResizeDirection == GridResizeDirection.Columns))
+                ApplyWorkspaceOrientation(preset, false);
+        }
+
+        private void SetPanelTools(bool stacked)
+        {
+            var width = WorkArea.ActualWidth;
+            var tight = stacked ? width < 545 : OutputCard.ActualWidth < 325;
+            CopyLabel.Visibility = tight ? Visibility.Collapsed : Visibility.Visible;
+            InputCount.Visibility = OutputCount.Visibility = (stacked ? width < 510 : OutputCard.ActualWidth < 265)
+                ? Visibility.Collapsed : Visibility.Visible;
+            InputRidge.Height = OutputRidge.Height = stacked ? 54 : 110;
+            AutoLabel.HorizontalAlignment = TargetLanguage.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            AutoLabel.Margin = TargetLanguage.Margin = stacked ? new Thickness(76,0,0,0) : new Thickness(0);
+            InputTextBox.Padding = OutputTextBox.Padding = new Thickness(9,stacked ? 6 : 14,9,6);
+            Grid.SetRow(SwapButton, stacked ? 1 : 0);
+            Grid.SetColumn(SwapButton, stacked ? 0 : 1);
+            SwapButton.VerticalAlignment = stacked ? VerticalAlignment.Center : VerticalAlignment.Top;
+            SwapButton.Margin = stacked ? new Thickness(0,-10,0,-10) : new Thickness(-10,12,-10,0);
+            SwapIcon.SetResourceReference(TagProperty, stacked ? "Casement.ArrowUpDown" : "Casement.ArrowRightLeft");
+            foreach (var tools in new[] { InputTools, OutputTools })
+            {
+                Grid.SetRow(tools, stacked ? 0 : 2);
+                tools.HorizontalAlignment = stacked ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+                tools.VerticalAlignment = VerticalAlignment.Center;
+                tools.Margin = stacked ? new Thickness(0,0,7,0) : new Thickness(13,0,13,8);
+            }
+            InputHeading.Height = OutputHeading.Height = stacked ? 44 : 57;
+
+        }
+
+        private void QuickLayout(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel == null || sender is not Button { Tag: string id }) return;
+            var preset = _viewModel.LayoutPresets.FirstOrDefault(p => p.Id == id);
+            if (preset == null) return;
+            if (id == "compare-horizontal-history" && WorkArea.ActualWidth < 550)
+                WindowStateService.ApplyLayoutSize(this, preset.WindowWidth, preset.WindowHeight);
+            if (_viewModel.ActiveLayoutPreset == preset) ApplyLayout(preset, true);
+            else _viewModel.ApplyLayoutCommand.Execute(preset);
+            if (id == "input-focused") InputTextBox.Focus();
+        }
+
+        private void RefreshTools()
+        {
+            if (_viewModel is not { } vm) return;
+            ReflectLayout(InputOutputSplitter.ResizeDirection == GridResizeDirection.Columns);
+            ThemeIcon.SetResourceReference(TagProperty, Resources["TranSnowUsesDarkPalette"] is true ? "Casement.Sun" : "Casement.Moon");
+            UpdateStatus();
+        }
+
+        private void ReflectLayout(bool horizontal)
+        {
+            var id = _viewModel?.ActiveLayoutPreset?.Id;
+            if (id != "input-focused") id = horizontal ? "compare-horizontal-history" : "classic-vertical-history";
+            foreach (var button in new[] { DualButton, StackedButton, FocusModeButton })
+            {
+                bool selected = button.Tag as string == id;
+                button.SetResourceReference(ForegroundProperty, selected ? "AppAccentBrush" : "AppMutedTextBrush");
+                Controls.DepthBorder.SetLevel(button, selected ? Controls.Elevation.Low : Controls.Elevation.Flat);
+                if (selected) button.SetResourceReference(BackgroundProperty, "AppCardBrush");
+                else button.ClearValue(BackgroundProperty);
+                button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+        }
+
+        private readonly System.Diagnostics.Stopwatch _elapsed = new();
+
+        private void UpdateStatus()
+        {
+            if (_viewModel is not { } vm) return;
+            bool failed = vm.OutputText?.StartsWith("Error:", StringComparison.Ordinal) == true;
+            string status = vm.IsLoading ? "Working" : failed ? "Failed" : string.IsNullOrWhiteSpace(vm.OutputText) ? "Ready" : "Finished";
+            LayoutIndicator.SetResourceReference(TextBlock.TextProperty, status);
+            LayoutIndicator.SetResourceReference(ForegroundProperty, failed ? "AppDangerBrush" : status == "Finished" ? "AppSuccessBrush" : "AppMutedTextBrush");
+            StateIcon.SetResourceReference(TagProperty, "Casement." + (status switch
+            {
+                "Working" => "LoaderCircle", "Failed" => "CircleAlert",
+                "Finished" => "CircleCheck", _ => "TextCursorInput"
+            }));
+            if (vm.IsLoading && !_elapsed.IsRunning) _elapsed.Restart();
+            if (!vm.IsLoading && _elapsed.IsRunning) _elapsed.Stop();
+            ElapsedLabel.Text = status == "Finished" && _elapsed.ElapsedMilliseconds > 0 && WorkArea.ActualWidth >= 565
+                ? $"·   {_elapsed.Elapsed.TotalSeconds:F2} s" : "";
+            ActionLabel.SetResourceReference(TextBlock.TextProperty, vm.IsLoading ? "Stop" : "MainTranslate");
+            ActionIcon.SetResourceReference(TagProperty, vm.IsLoading ? "Casement.CircleStop" : "Casement.Languages");
+            KeyCap.Visibility = vm.IsLoading ? Visibility.Collapsed : Visibility.Visible;
+            ReadInput.IsEnabled = !string.IsNullOrWhiteSpace(vm.InputText);
+            ReadOutput.IsEnabled = CopyOutput.IsEnabled = SwapButton.IsEnabled = status == "Finished";
+            EraseInput.IsEnabled = ClearAction.IsEnabled = !vm.IsLoading &&
+                (!string.IsNullOrEmpty(vm.InputText) || !string.IsNullOrEmpty(vm.OutputText));
+            TranslateAction.IsEnabled = vm.IsLoading || !string.IsNullOrWhiteSpace(vm.InputText);
+            InputTextBox.IsReadOnly = vm.IsLoading;
+            HistoryPanel.IsEnabled = !vm.IsLoading;
+            TargetLanguage.IsEnabled = TranslationSelectors.IsEnabled = !vm.IsLoading;
+        }
+
+        private void Translate_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel == null) return;
+            if (_viewModel.IsLoading) _viewModel.TranslateCommand.Cancel();
+            else if (_viewModel.TranslateCommand.CanExecute(null)) _viewModel.TranslateCommand.Execute(null);
+        }
+
+        private void Prism_Click(object sender, RoutedEventArgs e) => _viewModel?.ShowPreferences(true);
+        private void Theme_Click(object sender, RoutedEventArgs e)
+        {
+            var cfg = ConfigService.CloneConfig(_configService.CurrentConfig);
+            cfg.ThemeMode = Resources["TranSnowUsesDarkPalette"] is true ? "Light" : "Dark";
+            if (_configService.CommitConfig(cfg, out var error) == ConfigSaveResult.Failed)
+            {
+                MessageBox.Show(this, error, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            ThemeService.ApplyPrism(cfg);
+            RefreshTools();
+        }
+
+        private void Pin_Click(object sender, RoutedEventArgs e) => Topmost = !Topmost;
+        private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+        private void Maximize_Click(object sender, RoutedEventArgs e) =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        private void Paste_Click(object sender, RoutedEventArgs e)
+        {
+            if (InputTextBox.IsReadOnly) return;
+            InputTextBox.Focus();
+            InputTextBox.Paste();
+        }
+
+        private void Swap_Click(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel is not { IsLoading: false } vm || string.IsNullOrWhiteSpace(vm.OutputText) || vm.OutputText.StartsWith("Error:")) return;
+            var previous = vm.InputText;
+            vm.InputText = vm.OutputText;
+            vm.OutputText = previous;
+            vm.SelectedTargetLanguage = previous.Any(c => c >= 0x3040 && c <= 0x30ff) ? "Japanese"
+                : previous.Any(c => c >= 0x4e00 && c <= 0x9fff) ? "Chinese" : "English";
+        }
+
+        private dynamic? _voice;
+        private void StopReading()
+        {
+            if (_voice == null) return;
+            try { _voice.Speak("", 3); }
+            catch (COMException) { }
+            finally { Marshal.FinalReleaseComObject(_voice); _voice = null; }
+        }
+        private void Speak_Click(object sender, RoutedEventArgs e)
+        {
+            var text = (sender as Button)?.Tag as string == "Input" ? InputTextBox.Text : OutputTextBox.Text;
+            if (string.IsNullOrWhiteSpace(text)) return;
+            try
+            {
+                bool playing = _voice != null && _voice!.Status.RunningState == 2;
+                StopReading();
+                if (playing) return;
+                _voice = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice", true)!);
+                _voice!.Speak(text, 17); // Asynchronous plain text.
+            }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); }
         }
 
         private void CloseButton_Click(object sender, RoutedEventArgs e)
@@ -178,6 +358,7 @@ namespace TranSnowCasement
         private void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
             _isLoaded = true;
+            UpdateToolbarLayout();
             LocalizationService.Apply(_configService.CurrentConfig.AppLanguage);
             ThemeService.ApplyTo(this, _configService.CurrentConfig.ThemeMode);
             AttachToViewModel(DataContext as MainViewModel);
@@ -200,6 +381,10 @@ namespace TranSnowCasement
                 _isRestoringWindowState = false;
             }
 
+            RefreshTools();
+            FilterToggle.IsChecked = !string.IsNullOrEmpty(_configService.CurrentConfig.HistoryDate) ||
+                _configService.CurrentConfig.HistoryTodayOnly || !string.IsNullOrEmpty(_configService.CurrentConfig.HistoryProviderFilter) ||
+                !string.IsNullOrEmpty(_configService.CurrentConfig.HistoryModelFilter);
             if (_viewModel?.LayoutLoadError is { } error)
             {
                 MessageBox.Show(this, error, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -237,6 +422,13 @@ namespace TranSnowCasement
                 return;
             }
 
+            if (e.PropertyName is "IsLoading" or "OutputText" or "InputText")
+            {
+                if (_viewModel?.IsLoading == false && e.PropertyName != "IsLoading") _elapsed.Reset();
+                UpdateStatus();
+                if (e.PropertyName == "IsLoading" && _viewModel?.IsLoading == false && ThemeService.Motion)
+                    OutputTextBox.BeginAnimation(OpacityProperty, new DoubleAnimation(.3, 1, TimeSpan.FromMilliseconds(190)));
+            }
             if (e.PropertyName == nameof(MainViewModel.IsHistoryVisible) && !_isApplyingLayout)
             {
                 AnimateHistoryPanel(_viewModel?.IsHistoryVisible ?? false);
@@ -249,6 +441,9 @@ namespace TranSnowCasement
 
         private void ApplyLayout(LayoutPreset preset, bool animated)
         {
+            var resizing = !animated || preset.Kind == LayoutPresetKind.Custom || preset.Id is "compact" or "history-focused" or "output-focused";
+            animated &= ThemeService.Motion;
+            RefreshTools();
             _isApplyingLayout = true;
             try
             {
@@ -256,7 +451,10 @@ namespace TranSnowCasement
                 _currentOrientation = preset.InputOutputOrientation;
                 _lastHistoryWidth = Math.Max(200, preset.HistoryWidth);
 
-                WindowStateService.ApplyLayoutSize(this, preset.WindowWidth, preset.WindowHeight);
+                if (resizing)
+                    WindowStateService.ApplyLayoutSize(this, preset.WindowWidth, preset.WindowHeight);
+                if (animated)
+                    WorkspaceGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(.5, 1, TimeSpan.FromMilliseconds(210)));
 
                 ApplyWorkspaceOrientation(preset, animated && previousOrientation == preset.InputOutputOrientation);
 
@@ -282,12 +480,23 @@ namespace TranSnowCasement
 
         private void ApplyWorkspaceOrientation(LayoutPreset preset, bool animated)
         {
+            if (!animated)
+            {
+                foreach (var row in WorkspaceGrid.RowDefinitions) row.BeginAnimation(RowDefinition.HeightProperty, null);
+                foreach (var column in WorkspaceGrid.ColumnDefinitions) column.BeginAnimation(ColumnDefinition.WidthProperty, null);
+            }
             var duration = new Duration(TimeSpan.FromMilliseconds(animated ? 220 : 1));
             var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
             var inputStar = Math.Max(0.2, preset.InputRatio);
             var outputStar = Math.Max(0.2, preset.OutputRatio);
 
-            if (preset.InputOutputOrientation == InputOutputOrientation.Horizontal)
+            bool horizontal = preset.InputOutputOrientation == InputOutputOrientation.Horizontal &&
+                (WorkArea.ActualWidth == 0 || WorkArea.ActualWidth >= 550);
+            SetPanelTools(!horizontal);
+            ReflectLayout(horizontal);
+            InputRow.MinHeight = OutputRow.MinHeight = horizontal ? 0 : 115;
+            InputColumn.MinWidth = OutputColumn.MinWidth = horizontal ? 235 : 0;
+            if (horizontal)
             {
                 Grid.SetRow(InputCard, 0);
                 Grid.SetColumn(InputCard, 0);
@@ -382,9 +591,10 @@ namespace TranSnowCasement
 
         private void UpdateHistoryPanelState(bool isVisible)
         {
+            HistoryIcon.SetResourceReference(TagProperty, isVisible ? "Casement.PanelRightClose" : "Casement.History");
             if (isVisible)
             {
-                HistoryColumn.MinWidth = 200;
+                HistoryColumn.MinWidth = 264;
                 HistoryColumn.Width = new GridLength(_lastHistoryWidth);
                 SplitterColumn.Width = new GridLength(SplitterSize);
                 HistoryPanel.Opacity = 1;
@@ -404,12 +614,14 @@ namespace TranSnowCasement
 
         private void AnimateHistoryPanel(bool isVisible)
         {
-            var duration = new Duration(TimeSpan.FromMilliseconds(240));
+            HistoryIcon.SetResourceReference(TagProperty, isVisible ? "Casement.PanelRightClose" : "Casement.History");
+            if (!ThemeService.Motion) { UpdateHistoryPanelState(isVisible); return; }
+            var duration = new Duration(TimeSpan.FromMilliseconds(210));
             var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
 
             if (isVisible)
             {
-                HistoryColumn.MinWidth = 200;
+                HistoryColumn.MinWidth = 264;
                 var targetWidth = _lastHistoryWidth > 0 ? _lastHistoryWidth : DefaultHistoryWidth;
                 AnimateColumnWidth(HistoryColumn, HistoryColumn.ActualWidth, targetWidth, duration, easing);
                 AnimateColumnWidth(SplitterColumn, SplitterColumn.ActualWidth, SplitterSize, duration, easing);
@@ -805,8 +1017,9 @@ namespace TranSnowCasement
 
         private LayoutPreset CaptureCurrentLayout()
         {
-            var inputSize = _currentOrientation == InputOutputOrientation.Horizontal ? InputColumn.ActualWidth : InputRow.ActualHeight;
-            var outputSize = _currentOrientation == InputOutputOrientation.Horizontal ? OutputColumn.ActualWidth : OutputRow.ActualHeight;
+            var orientation = InputOutputSplitter.ResizeDirection == GridResizeDirection.Columns ? InputOutputOrientation.Horizontal : InputOutputOrientation.Vertical;
+            var inputSize = orientation == InputOutputOrientation.Horizontal ? InputColumn.ActualWidth : InputRow.ActualHeight;
+            var outputSize = orientation == InputOutputOrientation.Horizontal ? OutputColumn.ActualWidth : OutputRow.ActualHeight;
             var total = Math.Max(1, inputSize + outputSize);
 
             return new LayoutPreset
@@ -814,7 +1027,7 @@ namespace TranSnowCasement
                 Id = "captured-layout",
                 Name = "Captured Layout",
                 Kind = LayoutPresetKind.Custom,
-                InputOutputOrientation = _currentOrientation,
+                InputOutputOrientation = orientation,
                 InputRatio = inputSize / total,
                 OutputRatio = outputSize / total,
                 HistoryVisible = _viewModel?.IsHistoryVisible ?? HistoryPanel.IsHitTestVisible,

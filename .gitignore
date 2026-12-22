@@ -21,6 +21,8 @@ obj/
 
 # 发布产物
 /dist/
+/artifacts/
+/data/
 /publish/
 
 # 系统文件

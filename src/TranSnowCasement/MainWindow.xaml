@@ -21,9 +21,11 @@
             <ResourceDictionary Source="Themes/TranslatorControls.xaml"/>
             <ResourceDictionary Source="Themes/HistoryControls.xaml"/>
         </ResourceDictionary.MergedDictionaries>
+        <Style x:Key="TranslationRow" TargetType="ListBoxItem" BasedOn="{StaticResource HistoryRowStyle}">
+            <Setter Property="Tag" Value="{Binding DateHeading}"/>
+        </Style>
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <conv:DateToVisibilityConverter x:Key="DateToVisibilityConverter"/>
-
 
         <Style TargetType="ToolTip" BasedOn="{StaticResource TranSnowToolTipStyle}"/>
 
@@ -49,7 +51,7 @@
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AppStrokeBrush}"/>
-            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="FontSize" Value="15"/>
             <Style.Triggers>
@@ -133,7 +135,7 @@
             <Setter Property="MinWidth" Value="36"/>
             <Setter Property="Height" Value="36"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+
             <Setter Property="FontSize" Value="13"/>
         </Style>
 
@@ -174,8 +176,9 @@
             <Setter Property="Height" Value="Auto"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Padding" Value="16,12,16,14"/>
+            <Setter Property="FontSize" Value="{DynamicResource ReadingSize}"/>
+            <Setter Property="TextBlock.LineHeight" Value="{DynamicResource ReadingLine}"/>
+            <Setter Property="Padding" Value="9,14,9,6"/>
             <Setter Property="AcceptsReturn" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
@@ -186,7 +189,7 @@
             <Setter Property="Background" Value="{DynamicResource AppCardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AppStrokeBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="CornerRadius" Value="16"/>
             <Style.Triggers>
                 <Trigger Property="IsKeyboardFocusWithin" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource AppSelectedStrokeBrush}"/>
@@ -200,7 +203,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="GridSplitter">
                         <Grid Background="{TemplateBinding Background}">
-                            <Border x:Name="Grip" Width="34" Height="3" CornerRadius="2"
+                            <Border x:Name="Grip" Margin="96,0,0,0" Width="32" Height="3" CornerRadius="2"
                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                     Background="{DynamicResource AppStrokeStrongBrush}"/>
                         </Grid>
@@ -208,6 +211,7 @@
                             <Trigger Property="ResizeDirection" Value="Columns">
                                 <Setter TargetName="Grip" Property="Width" Value="3"/>
                                 <Setter TargetName="Grip" Property="Height" Value="34"/>
+                                <Setter TargetName="Grip" Property="Margin" Value="0"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Grip" Property="Background" Value="{DynamicResource AppAccentBrush}"/>
@@ -352,121 +356,139 @@
                 <TextBlock Text="{Binding Name}" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource AppMutedTextBrush}"/>
             </StackPanel>
         </DataTemplate>
-      </ResourceDictionary>
+      <Style x:Key="Tool" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+            <Setter Property="controls:DepthBorder.Level" Value="Flat"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+        </Style>
+        <Style x:Key="Segment" TargetType="Button" BasedOn="{StaticResource ChromeButtonStyle}">
+            <Setter Property="controls:DepthBorder.Level" Value="Flat"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="1"/>
+        </Style>
+        <Style x:Key="ResultCard" TargetType="Border" BasedOn="{StaticResource WorkspaceCardStyle}">
+            <Setter Property="BorderBrush" Value="{DynamicResource AppResultStrokeBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource AppSelectedStrokeBrush}"/></Trigger>
+            </Style.Triggers>
+        </Style>
+
+        </ResourceDictionary>
     </Window.Resources>
 
     <Grid>
-        <Border Background="{DynamicResource AppSurfaceBrush}" CornerRadius="20" IsHitTestVisible="False">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="0" Opacity="0.18"/>
-            </Border.Effect>
-        </Border>
-    <Border Background="{DynamicResource AppSurfaceBrush}" CornerRadius="20" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1">
-        <Grid Margin="18">
+        <Grid>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Margin" Value="{DynamicResource ShellInset}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                            <Setter Property="Margin" Value="0"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+        <controls:DepthBorder Level="Shell" Background="{DynamicResource AppSkyBrush}" CornerRadius="23"/>
+        <Border Background="{DynamicResource AppGlassBrush}" CornerRadius="23" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1">
+        <Grid Margin="10,0" TextElement.Foreground="{DynamicResource AppTextBrush}" TextElement.FontSize="13">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="61"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="29"/>
             </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0" Margin="0,0,0,12" Panel.ZIndex="20">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+            <Grid Grid.Row="0" Panel.ZIndex="20" Margin="9,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition MinWidth="286" Width="*"/>
                 </Grid.ColumnDefinitions>
-
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="38" Height="38" CornerRadius="11" Background="{DynamicResource AppAccentSoftBrush}" Margin="0,0,11,0">
-                        <Image x:Name="BrandIcon" Source="pack://application:,,,/TranSnowCasement;component/icon.ico"
-                               Width="24" Height="24" Stretch="Uniform" IsHitTestVisible="False"/>
-                    </Border>
-                    <StackPanel Width="150">
-                        <TextBlock Text="TranSnow Casement" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AppTextBrush}"/>
-                        <TextBlock Text="{Binding CurrentProviderName}" FontSize="11"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource AppMutedTextBrush}"
-                                   ToolTip="{Binding CurrentProviderName}"/>
-                    </StackPanel>
+                    <controls:DepthBorder Level="Panel" Width="35" Height="35" CornerRadius="11" Margin="0,0,10,0">
+                        <Border.Background><LinearGradientBrush EndPoint="1,1"><GradientStop Color="#23285E"/><GradientStop Color="#6366CB" Offset="1"/></LinearGradientBrush></Border.Background>
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Snowflake}" Width="24" Height="24" Foreground="White"/>
+                    </controls:DepthBorder>
+                    <TextBlock Text="雪窗译" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="BrandName" Text="TranSnow Casement" FontWeight="SemiBold" FontSize="12" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}"/>
                 </StackPanel>
-
-                <Grid x:Name="TranslationSelectors" Grid.Column="1" Margin="14,0,4,0" VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <ComboBox Grid.Column="0" SelectedValue="{Binding SelectedTargetLanguage}" Style="{StaticResource SelectComboBoxStyle}" Margin="0,0,8,0"
-                              AutomationProperties.Name="{DynamicResource SettingsDefaultTargetLanguage}">
-                        <sys:String>Chinese</sys:String>
-                        <sys:String>English</sys:String>
-                        <sys:String>Japanese</sys:String>
-                    </ComboBox>
-                    <ComboBox x:Name="ModelComboBox" Grid.Column="1"
-                              ItemsSource="{Binding AvailableModels}"
-                              SelectedItem="{Binding SelectedModelOption}"
-                              Text="{Binding SelectedModel, UpdateSourceTrigger=LostFocus}"
-                              TextSearch.TextPath="Name"
-                              MinWidth="140"
-                              IsEditable="True"
-                              Style="{StaticResource ModernComboBoxStyle}"
-                              DropDownOpened="ModelComboBox_DropDownOpened">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </Grid>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ToggleButton x:Name="LayoutButton"
-                                  Content="&#xE8A9;"
-                                  Style="{StaticResource IconToggleButtonStyle}">
-                        <ToggleButton.ToolTip>
-                            <ToolTip>
-                                <TextBlock Text="{DynamicResource TooltipLayout}" Style="{StaticResource ToolTipTextStyle}"/>
-                            </ToolTip>
-                        </ToggleButton.ToolTip>
-                    </ToggleButton>
-                    <Button Content="&#xE81C;" Style="{StaticResource HistoryToggleIconStyle}" Command="{Binding ToggleHistoryCommand}">
-                        <Button.ToolTip>
-                            <ToolTip>
-                                <TextBlock Text="{DynamicResource TooltipHistory}" Style="{StaticResource ToolTipTextStyle}"/>
-                            </ToolTip>
-                        </Button.ToolTip>
+                <controls:DepthBorder Level="Low" Hot="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" x:Name="TranslationSelectors" Panel.ZIndex="1" Grid.Column="1" VerticalAlignment="Center" CornerRadius="12" Background="{DynamicResource AppTintBrush}" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1" Padding="12,0,3,0">
+                    <DockPanel>
+                        <Border Background="White" Padding="2" CornerRadius="6" VerticalAlignment="Center">
+                            <Image Source="{Binding CurrentIcon}" RenderTransformOrigin=".5,.5" RenderTransform="{Binding CurrentIcon, Converter={StaticResource BrandScale}}" Width="20" Height="20"/>
+                        </Border>
+                        <TextBlock Text="{Binding CurrentProviderName}" ToolTip="{Binding CurrentProviderName}" Margin="7,0,3,0" MaxWidth="88" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="ModelComboBox" Background="Transparent" Foreground="{DynamicResource AppMutedTextBrush}" BorderThickness="0" ItemsSource="{Binding AvailableModels}"
+                                  SelectedItem="{Binding SelectedModelOption}" Text="{Binding SelectedModel, UpdateSourceTrigger=LostFocus}"
+                                  TextSearch.TextPath="Name" IsEditable="True" Style="{StaticResource ModernComboBoxStyle}"
+                                  DropDownOpened="ModelComboBox_DropDownOpened">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Provider}" FontWeight="SemiBold" Margin="0,0,9,0"/>
+                                        <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </DockPanel>
+                </controls:DepthBorder>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Tool}" controls:DepthBorder.Level="Low" ToolTip="{DynamicResource Prism}" AutomationProperties.Name="{DynamicResource Prism}" Click="Prism_Click" Background="{DynamicResource AppTintBrush}" Foreground="{DynamicResource AppAccentBrush}">
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Triangle}" Width="17" Height="17" />
                     </Button>
-                    <Button Content="&#xE713;" Style="{StaticResource IconButtonStyle}" Command="{Binding OpenSettingsCommand}">
-                        <Button.ToolTip>
-                            <ToolTip>
-                                <TextBlock Text="{DynamicResource TooltipSettings}" Style="{StaticResource ToolTipTextStyle}"/>
-                            </ToolTip>
-                        </Button.ToolTip>
+                    <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Bright}" AutomationProperties.Name="{DynamicResource Bright}" Click="Theme_Click" x:Name="BrightButton" controls:DepthBorder.Level="Low" Background="{DynamicResource AppTintBrush}">
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Moon}" Width="17" Height="17" x:Name="ThemeIcon"/>
                     </Button>
-                    <Button Content="&#xE8BB;" Style="{StaticResource CloseIconButtonStyle}" Click="CloseButton_Click">
-                        <Button.ToolTip>
-                            <ToolTip>
-                                <TextBlock Text="{DynamicResource TooltipClose}" Style="{StaticResource ToolTipTextStyle}"/>
-                            </ToolTip>
-                        </Button.ToolTip>
+                    <Button Click="Pin_Click" x:Name="PinButton"
+                            AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Tool}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AppTintBrush}"/>
+                                        <Setter Property="controls:DepthBorder.Level" Value="Low"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AppAccentBrush}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource Unpin}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+                                        <Setter Property="ToolTip" Value="{DynamicResource Pin}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Pin}" Width="17" Height="17"/>
+                    </Button>
+                    <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource TooltipSettings}" AutomationProperties.Name="{DynamicResource TooltipSettings}" Command="{Binding OpenSettingsCommand}">
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Settings}" Width="17" Height="17" />
+                    </Button>
+                    <Border Width="1" Background="{DynamicResource AppMutedTextBrush}" Opacity=".3" Margin="7,9"/>
+                    <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Minimize}" AutomationProperties.Name="{DynamicResource Minimize}" Click="Minimize_Click" >
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Minus}" Width="17" Height="17" />
+                    </Button>
+                    <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Maximize}" AutomationProperties.Name="{DynamicResource Maximize}" Click="Maximize_Click" >
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Square}" Width="17" Height="17" x:Name="MaxIcon"/>
+                    </Button>
+                    <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource TooltipClose}" AutomationProperties.Name="{DynamicResource TooltipClose}" Click="CloseButton_Click" >
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.X}" Width="17" Height="17" />
                     </Button>
                 </StackPanel>
-
-                <Popup x:Name="LayoutPopup"
+                <Popup x:Name="LayoutPopup" HorizontalOffset="-14"
                        PlacementTarget="{Binding ElementName=LayoutButton}"
                        Placement="Bottom"
                        IsOpen="{Binding IsChecked, ElementName=LayoutButton}"
                        AllowsTransparency="True"
                        StaysOpen="False"
                        PopupAnimation="Fade">
-                    <Border Background="{DynamicResource AppPopupBrush}" BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="1"
-                            CornerRadius="14" Padding="10" Margin="0,8,0,0">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="22" ShadowDepth="0" Opacity="0.18"/>
-                        </Border.Effect>
+                    <controls:DepthBorder Level="Floating" Background="{DynamicResource AppPopupBrush}" BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="1"
+                            CornerRadius="14" Padding="10" Margin="14,8,14,22" Effect="{DynamicResource ClassicLayout}">
                         <StackPanel>
                             <ItemsControl ItemsSource="{Binding LayoutPresets}">
                                 <ItemsControl.ItemsPanel>
@@ -501,22 +523,50 @@
                                 <TextBlock Grid.Row="1" Text="{Binding CustomLayoutUsageText}" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,6,4,0"/>
                             </Grid>
                         </StackPanel>
-                    </Border>
+                    </controls:DepthBorder>
                 </Popup>
             </Grid>
 
-            <Grid Grid.Row="1">
+            <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="18" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1">
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition x:Name="SplitterColumn" Width="6"/>
-                    <ColumnDefinition x:Name="HistoryColumn" Width="280" MinWidth="0"/>
+                    <ColumnDefinition x:Name="HistoryColumn" Width="324" MinWidth="0"/>
                 </Grid.ColumnDefinitions>
-
-                <Grid x:Name="WorkspaceGrid" Grid.Column="0">
+                <Grid Margin="21,0,12,0" x:Name="WorkArea">
                     <Grid.RowDefinitions>
-                        <RowDefinition x:Name="InputRow" Height="*" MinHeight="120"/>
+                        <RowDefinition Height="71"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="82"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel VerticalAlignment="Center" LastChildFill="False">
+                        <Button DockPanel.Dock="Right" Foreground="{DynamicResource AppAccentBrush}" Style="{StaticResource ChromeButtonStyle}" Command="{Binding ToggleHistoryCommand}" ToolTip="{DynamicResource TooltipHistory}">
+                            <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.PanelRightClose}" Width="17" Height="17" Margin="0,0,7,0" x:Name="HistoryIcon"/><TextBlock x:Name="HistoryTitle" Text="{DynamicResource MainHistory}"/></StackPanel>
+                        </Button>
+                        <TextBlock x:Name="WorkspaceTitle" Text="{DynamicResource Workspace}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,19,0"/>
+                        <Border CornerRadius="12" Background="{DynamicResource AppSoftCardBrush}" Padding="3">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="DualButton" Tag="compare-horizontal-history" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource Dual}">
+                                    <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Columns2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource Dual}"/></StackPanel>
+                                </Button>
+                                <Button x:Name="StackedButton" Tag="classic-vertical-history" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource Stacked}">
+                                    <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Rows2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource Stacked}"/></StackPanel>
+                                </Button>
+                                <Button x:Name="FocusModeButton" Tag="input-focused" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource FocusMode}">
+                                    <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ScanLine}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource FocusMode}"/></StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <ToggleButton x:Name="LayoutButton" AutomationProperties.Name="{DynamicResource TooltipLayout}"  Margin="10,0,0,0" Background="Transparent" BorderThickness="0" Style="{StaticResource IconToggleButtonStyle}" ToolTip="{DynamicResource TooltipLayout}">
+                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.SlidersHorizontal}" Width="17" Height="17" />
+                        </ToggleButton>
+                    </DockPanel>
+                <Grid Grid.Row="1" x:Name="WorkspaceGrid">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="InputRow" Height="*"/>
                         <RowDefinition x:Name="InputOutputSplitterRow" Height="6"/>
-                        <RowDefinition x:Name="OutputRow" Height="*" MinHeight="120"/>
+                        <RowDefinition x:Name="OutputRow" Height="*"/>
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition x:Name="InputColumn" Width="*"/>
@@ -524,23 +574,42 @@
                         <ColumnDefinition x:Name="OutputColumn" Width="0"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border x:Name="InputCard" Grid.Row="0" Grid.Column="0" Style="{StaticResource WorkspaceCardStyle}">
+                    <controls:DepthBorder Level="Panel" x:Name="InputCard" Grid.Row="0" Style="{StaticResource WorkspaceCardStyle}" >
                         <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Border BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="0,0,0,1" Padding="16,10">
-                                <DockPanel LastChildFill="True">
-                                    <TextBlock DockPanel.Dock="Right" Text="AUTO" FontSize="11" FontFamily="Consolas"
-                                               Foreground="{DynamicResource AppFaintTextBrush}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{DynamicResource MainInput}" Foreground="{DynamicResource AppMutedTextBrush}"
-                                               FontSize="13" FontWeight="SemiBold"/>
-                                </DockPanel>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <controls:RidgeArt Grid.RowSpan="3" x:Name="InputRidge" VerticalAlignment="Bottom" Height="110" Opacity="{DynamicResource AppArtOpacity}" Peak="{DynamicResource AppPeakBrush}" Deep="{DynamicResource AppDeepBrush}" IsHitTestVisible="False"/>
+                            <Border x:Name="InputHeading" BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="0,0,0,1" Height="49" Padding="14,0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource AppTextBrush}">
+                                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.AlignLeft}" Width="18" Height="18" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource MainInput}" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="AutoLabel" Text="{DynamicResource AutoDetect}" Foreground="{DynamicResource AppMutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
                             </Border>
-                            <TextBox x:Name="InputTextBox" Grid.Row="1" Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{DynamicResource MainInput}" Style="{StaticResource PanelTextBoxStyle}"/>
+                            <TextBox x:Name="InputTextBox" Grid.Row="1" Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="False" AutomationProperties.Name="{DynamicResource MainInput}" Style="{StaticResource PanelTextBoxStyle}"/>
+                            <TextBlock Grid.Row="1" Text="{DynamicResource InputHint}" Margin="20,15,12,0" FontSize="{DynamicResource ReadingSize}"
+                                       IsHitTestVisible="False" Foreground="{DynamicResource AppMutedTextBrush}" Opacity=".78" TextTrimming="CharacterEllipsis" VerticalAlignment="Top">
+                                <TextBlock.Style><Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=InputTextBox}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger></Style.Triggers>
+                                </Style></TextBlock.Style>
+                            </TextBlock>
+                            <DockPanel x:Name="InputTools" Grid.Row="2" Margin="9,0,9,5" LastChildFill="False">
+                                <Button DockPanel.Dock="Right" x:Name="EraseInput" Style="{StaticResource Tool}" ToolTip="{DynamicResource MainClear}" AutomationProperties.Name="{DynamicResource MainClear}" Command="{Binding ClearCommand}">
+                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Eraser}" Width="17" Height="17" />
+                                </Button>
+                                <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Listen}" AutomationProperties.Name="{DynamicResource Listen}" x:Name="ReadInput" Click="Speak_Click" Tag="Input">
+                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Volume2}" Width="17" Height="17" />
+                                </Button>
+                                <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Paste}" AutomationProperties.Name="{DynamicResource Paste}" Click="Paste_Click" >
+                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Clipboard}" Width="17" Height="17" />
+                                </Button>
+                                <TextBlock x:Name="InputCount" Margin="6,0" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12"><Run Text="{Binding InputText.Length, Mode=OneWay}"/><Run Text="{DynamicResource CharUnit}"/></TextBlock>
+                            </DockPanel>
                         </Grid>
-                    </Border>
+                    </controls:DepthBorder>
 
                     <GridSplitter x:Name="InputOutputSplitter"
                                   Grid.Row="1" Grid.Column="0"
@@ -548,27 +617,84 @@
                                   ResizeDirection="Rows" Style="{StaticResource WorkspaceSplitterStyle}" ShowsPreview="False"
                                   DragCompleted="InputOutputSplitter_DragCompleted"/>
 
-                    <Border x:Name="OutputCard" Grid.Row="2" Grid.Column="0" Style="{StaticResource WorkspaceCardStyle}">
+                    <controls:DepthBorder Level="Panel" x:Name="OutputCard" Grid.Row="2" Style="{StaticResource ResultCard}">
                         <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <Border BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="0,0,0,1">
-                                <Border BorderBrush="{DynamicResource AppAccentBrush}" BorderThickness="3,0,0,0" CornerRadius="12,0,0,0" Padding="13,10">
-                                    <DockPanel LastChildFill="True">
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedTargetLanguage}" FontSize="11" FontFamily="Consolas"
-                                                   Foreground="{DynamicResource AppFaintTextBrush}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{DynamicResource MainResult}" Foreground="{DynamicResource AppAccentBrush}"
-                                                   FontSize="13" FontWeight="SemiBold"/>
-                                    </DockPanel>
-                                </Border>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <controls:RidgeArt Grid.RowSpan="3" x:Name="OutputRidge" VerticalAlignment="Bottom" Height="110" Opacity="{DynamicResource AppArtOpacity}" Peak="{DynamicResource AppPeakBrush}" Deep="{DynamicResource AppDeepBrush}" IsHitTestVisible="False"/>
+                            <Border x:Name="OutputHeading" BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="0,0,0,1" Height="49" Padding="14,0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource AppAccentBrush}">
+                                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Languages}" Width="18" Height="18" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource MainResult}" FontSize="14" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="TargetLanguage" SelectedValue="{Binding SelectedTargetLanguage}" SelectedValuePath="Tag" Width="106" Foreground="{DynamicResource AppAccentBrush}" Background="Transparent" HorizontalAlignment="Right" Style="{StaticResource SelectComboBoxStyle}" Height="31" BorderThickness="0" AutomationProperties.Name="{DynamicResource SettingsDefaultTargetLanguage}">
+                                    <ComboBoxItem Tag="Chinese" Content="简体中文"/><ComboBoxItem Tag="English" Content="English"/><ComboBoxItem Tag="Japanese" Content="日本語"/><ComboBoxItem Tag="Korean" Content="한국어"/><ComboBoxItem Tag="French" Content="Français"/><ComboBoxItem Tag="German" Content="Deutsch"/><ComboBoxItem Tag="Spanish" Content="Español"/><ComboBoxItem Tag="Russian" Content="Русский"/>
+                                </ComboBox>
+                                </Grid>
                             </Border>
-                            <TextBox Grid.Row="1" Text="{Binding OutputText}" IsReadOnly="True" AutomationProperties.Name="{DynamicResource MainResult}" Style="{StaticResource PanelTextBoxStyle}"/>
-                        </Grid>
-                    </Border>
-                </Grid>
+                            <TextBox x:Name="OutputTextBox" Grid.Row="1" Text="{Binding OutputText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" AutomationProperties.Name="{DynamicResource MainResult}" Style="{StaticResource PanelTextBoxStyle}"/>
+                            <TextBlock Grid.Row="1" Text="{DynamicResource ResultHint}" Margin="20,15,12,0" FontSize="{DynamicResource ReadingSize}"
+                                       IsHitTestVisible="False" Foreground="{DynamicResource AppMutedTextBrush}" Opacity=".78" TextTrimming="CharacterEllipsis" VerticalAlignment="Top">
+                                <TextBlock.Style><Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=OutputTextBox}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger></Style.Triggers>
+                                </Style></TextBlock.Style>
+                            </TextBlock>
+                            <DockPanel x:Name="OutputTools" Grid.Row="2" Margin="9,0,9,5" LastChildFill="False">
 
+                                <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Listen}" AutomationProperties.Name="{DynamicResource Listen}" x:Name="ReadOutput" Click="Speak_Click" Tag="Output">
+                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Volume2}" Width="17" Height="17" />
+                                </Button>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Width="Auto" Foreground="{DynamicResource AppAccentBrush}" Padding="6,0" ToolTip="{DynamicResource MainCopyResult}" AutomationProperties.Name="{DynamicResource MainCopyResult}" x:Name="CopyOutput" Command="{Binding CopyResultCommand}">
+                                    <StackPanel Orientation="Horizontal" TextElement.Foreground="{DynamicResource AppAccentBrush}">
+                                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Copy}" Width="17" Height="17" Foreground="{DynamicResource AppAccentBrush}"/>
+                                        <TextBlock x:Name="CopyLabel" Text="{DynamicResource MainCopyResult}" FontFamily="Segoe UI, Microsoft YaHei UI" Margin="6,0,0,0" FontSize="13"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock x:Name="OutputCount" Margin="6,0" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12"><Run Text="{Binding OutputText.Length, Mode=OneWay}"/><Run Text="{DynamicResource CharUnit}"/></TextBlock>
+                            </DockPanel>
+                        </Grid>
+                    </controls:DepthBorder>
+                    <Button x:Name="SwapButton" controls:DepthBorder.Level="Floating" Effect="{DynamicResource ClassicSwap}" Grid.Row="1" Panel.ZIndex="5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Width="34" Height="34" Margin="-10" Padding="0" Style="{StaticResource ChromeButtonStyle}" Click="Swap_Click"
+                            Background="{DynamicResource AppCardBrush}" Foreground="{DynamicResource AppAccentBrush}" BorderBrush="{DynamicResource AppStrokeBrush}"
+                            ToolTip="{DynamicResource Swap}" AutomationProperties.Name="{DynamicResource Swap}">
+
+                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ArrowUpDown}" Width="17" Height="17" x:Name="SwapIcon"/>
+                    </Button>
+                </Grid>
+                <Grid Grid.Row="2">
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel x:Name="StatusGroup" Orientation="Horizontal">
+                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.TextCursorInput}" Width="17" Height="17" x:Name="StateIcon" Foreground="{Binding Foreground,ElementName=LayoutIndicator}" Margin="0,0,7,0"/>
+                            <TextBlock x:Name="LayoutIndicator" VerticalAlignment="Center" FontSize="13" Text="{DynamicResource Ready}"/>
+                            <TextBlock x:Name="ElapsedLabel" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}"/>
+                        </StackPanel>
+                        <ProgressBar Height="3" Width="120" HorizontalAlignment="Left" IsIndeterminate="{Binding IsLoading}" Margin="0,4,0,0" Foreground="{DynamicResource AppAccentBrush}">
+                            <ProgressBar.Style><Style TargetType="ProgressBar"><Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers><DataTrigger Binding="{Binding IsLoading}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                            </Style></ProgressBar.Style>
+                        </ProgressBar>
+                    </StackPanel>
+                    <StackPanel x:Name="FooterActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="ClearAction" AutomationProperties.Name="{DynamicResource MainClear}" Command="{Binding ClearCommand}" Style="{StaticResource ChromeButtonStyle}" MinWidth="90" Height="42">
+                            <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Trash2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource MainClear}" VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Button x:Name="TranslateAction" AutomationProperties.Name="{Binding Text, ElementName=ActionLabel}" Click="Translate_Click" Style="{StaticResource PrimaryButtonStyle}" Effect="{DynamicResource ClassicAction}" MinWidth="178" Height="42" Margin="12,0,0,0">
+
+                            <StackPanel Orientation="Horizontal">
+                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Languages}" Width="19" Height="19" x:Name="ActionIcon" Margin="0,0,7,0"/>
+                                <TextBlock x:Name="ActionLabel" Text="{DynamicResource MainTranslate}" VerticalAlignment="Center"/>
+                                <Border x:Name="KeyCap" Margin="8,0,0,0" Background="#1FFFFFFF" BorderThickness="1" BorderBrush="#70FFFFFF" CornerRadius="5" Padding="5,2">
+                                    <TextBlock Text="Alt + Enter" FontSize="11" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
+
+                    </StackPanel>
+                </Grid>
+                </Grid>
                 <GridSplitter x:Name="HistorySplitter"
                               Grid.Column="1"
                               Width="6"
@@ -576,29 +702,15 @@
                               HorizontalAlignment="Stretch"
                               DragCompleted="HistorySplitter_DragCompleted"/>
 
-                <Border x:Name="HistoryPanel" Grid.Column="2" Background="{DynamicResource AppSoftCardBrush}" BorderBrush="{DynamicResource AppStrokeBrush}"
-                        BorderThickness="1" CornerRadius="14" Padding="10" Margin="4,0,0,0">
+                <Border x:Name="HistoryPanel" Grid.Column="2" Background="{DynamicResource AppCardBrush}" BorderBrush="{DynamicResource AppStrokeBrush}"
+                        BorderThickness="1,0,0,0" CornerRadius="0,16,16,0" Padding="14,10" Margin="0">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <Grid Grid.Row="0" Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource MainHistory}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AppTextBrush}" VerticalAlignment="Center"/>
-                            <Button Grid.Column="1" Content="&#xE74D;" Command="{Binding ClearHistoryCommand}"
-                                    Style="{StaticResource HistoryDeleteButtonStyle}" Margin="4,0,0,0"
-                                    AutomationProperties.Name="{DynamicResource TooltipClearHistory}" ToolTip="{DynamicResource TooltipClearHistory}"/>
-                            <Button Grid.Column="2" Content="&#xE8BB;" Command="{Binding ToggleHistoryCommand}"
-                                    Style="{StaticResource HistoryIconButtonStyle}" Margin="5,0,0,0"
-                                    AutomationProperties.Name="{DynamicResource TooltipCollapseHistory}" ToolTip="{DynamicResource TooltipCollapseHistory}"/>
-                        </Grid>
+                        <Button HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="3" Background="Transparent" BorderThickness="0" Command="{Binding ToggleHistoryCommand}" Style="{StaticResource HistoryIconButtonStyle}" Margin="0,5,0,0"
+                                AutomationProperties.Name="{DynamicResource TooltipCollapseHistory}" ToolTip="{DynamicResource TooltipCollapseHistory}">
+                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.X}" Width="16" Height="16" />
+                            </Button>
 
-                        <TabControl Grid.Row="1" Style="{StaticResource HistoryTabsStyle}">
+                        <TabControl Style="{StaticResource HistoryTabsStyle}">
                             <TabItem Header="{DynamicResource MainTranslations}" Style="{StaticResource HistoryTabStyle}">
                                 <Grid Margin="0,6,0,0">
                                     <Grid.RowDefinitions>
@@ -612,12 +724,19 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox Text="{Binding HistoryKeyword, UpdateSourceTrigger=PropertyChanged}"
-                                                     Style="{StaticResource TranSnowTextBoxStyle}" Height="32" Margin="0,0,5,0"
+                                            <TextBox x:Name="SearchBox" FontWeight="Normal" Text="{Binding HistoryKeyword, UpdateSourceTrigger=PropertyChanged}"
+                                                     Style="{StaticResource TranSnowTextBoxStyle}" Height="35" Padding="14,0,6,0" Background="{DynamicResource AppSurfaceBrush}" Margin="0,0,7,0"
                                                      AutomationProperties.Name="{DynamicResource TooltipSearch}"/>
-                                            <Button Grid.Column="1" Content="&#xE721;" Command="{Binding SearchHistoryCommand}"
-                                                    Style="{StaticResource HistoryIconButtonStyle}" Width="32" Height="32"
-                                                    AutomationProperties.Name="{DynamicResource TooltipSearch}" ToolTip="{DynamicResource TooltipSearch}"/>
+                                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Search}" Width="16" Height="16" Margin="10,0,0,0" HorizontalAlignment="Left" Foreground="{DynamicResource AppMutedTextBrush}"/>
+                                            <TextBlock FontWeight="Normal" Text="{DynamicResource SearchHint}" Margin="32,0" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" IsHitTestVisible="False" FontSize="12" TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding HistoryKeyword}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                </Style></TextBlock.Style>
+                                            </TextBlock>
+                                            <ToggleButton Grid.Column="1" x:Name="FilterToggle" AutomationProperties.Name="{DynamicResource Filter}"  ToolTip="{DynamicResource Filter}"
+                                                          Style="{StaticResource IconToggleButtonStyle}" Width="34" Height="35">
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ListFilter}" Width="16" Height="16" />
+                                            </ToggleButton>
                                         </Grid>
                                         <TextBlock Text="{DynamicResource HistoryQueryRunning}" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11" Margin="0,4,0,0">
                                             <TextBlock.Style>
@@ -643,6 +762,12 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
+                                        <StackPanel>
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding IsChecked,ElementName=FilterToggle}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
                                         <Grid Margin="0,6,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -681,55 +806,51 @@
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis"
                                                                Margin="0,0,17,0"/>
-                                                    <TextBlock Text="&#xE787;"
-                                                               FontFamily="Segoe MDL2 Assets"
-                                                               FontSize="13"
-                                                               Foreground="{DynamicResource AppMutedTextBrush}"
-                                                               HorizontalAlignment="Right"
-                                                               VerticalAlignment="Center"/>
+                                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.CalendarDays}" Width="15" Height="15" HorizontalAlignment="Right" Foreground="{DynamicResource AppMutedTextBrush}"/>
+
                                                 </Grid>
                                             </ToggleButton>
-                                            <Popup PlacementTarget="{Binding ElementName=HistoryDateButton}"
+                                            <Popup PlacementTarget="{Binding ElementName=HistoryDateButton}" HorizontalOffset="-14"
                                                    Placement="Bottom"
                                                    IsOpen="{Binding IsChecked, ElementName=HistoryDateButton, Mode=TwoWay}"
                                                    StaysOpen="False"
                                                    AllowsTransparency="True"
                                                    PopupAnimation="Fade">
-                                                <Border Background="{DynamicResource AppPopupBrush}"
+                                                <controls:DepthBorder Level="Floating" Background="{DynamicResource AppPopupBrush}"
                                                         BorderBrush="{DynamicResource AppStrokeBrush}"
                                                         BorderThickness="1"
                                                         CornerRadius="12"
                                                         Padding="8"
-                                                        Margin="0,6,0,0">
-                                                    <Border.Effect>
-                                                        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.25"/>
-                                                    </Border.Effect>
+                                                        Margin="14,6,14,22" Effect="{DynamicResource ClassicCalendar}">
                                                     <Calendar x:Name="HistoryCalendar"
                                                               SelectedDate="{Binding HistoryDate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                               FirstDayOfWeek="Monday"
                                                               Style="{StaticResource HistoryCalendarStyle}"
                                                               SelectedDatesChanged="HistoryCalendar_SelectedDatesChanged"/>
-                                                </Border>
+                                                </controls:DepthBorder>
                                             </Popup>
                                             <ToggleButton Grid.Column="2" IsChecked="{Binding IsTodayOnly}" Style="{StaticResource ModernToggleButtonStyle}"
                                                           Height="32" Padding="0" Margin="0" ToolTip="{DynamicResource MainToday}">
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.CalendarDays}" Width="15" Height="15" Margin="0,0,4,0"/>
                                                     <TextBlock Text="{DynamicResource MainToday}" FontSize="12" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </ToggleButton>
-                                            <Button Grid.Column="4" Content="&#xE72C;" Command="{Binding ClearHistoryFiltersCommand}"
+                                            <Button Grid.Column="4"  Command="{Binding ClearHistoryFiltersCommand}"
                                                     Style="{StaticResource HistoryIconButtonStyle}" Width="32" Height="32"
-                                                    AutomationProperties.Name="{DynamicResource TooltipResetFilters}" ToolTip="{DynamicResource TooltipResetFilters}"/>
+                                                    AutomationProperties.Name="{DynamicResource TooltipResetFilters}" ToolTip="{DynamicResource TooltipResetFilters}">
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.RotateCcw}" Width="16" Height="16" />
+                                            </Button>
                                         </Grid>
+                                        </StackPanel>
                                     </StackPanel>
 
                                     <Grid Grid.Row="1">
-                                        <ListBox ItemsSource="{Binding HistoryItems}"
+                                        <ListBox ItemsSource="{Binding HistoryItems}" ScrollViewer.CanContentScroll="False"
                                                  SelectedItem="{Binding SelectedHistoryItem}"
                                                  SelectionMode="Extended"
                                                  SelectionChanged="HistoryListBox_SelectionChanged"
-                                                 ItemContainerStyle="{StaticResource HistoryRowStyle}"
+                                                 ItemContainerStyle="{StaticResource TranslationRow}"
                                                  BorderThickness="0"
                                                  Background="Transparent"
                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -742,19 +863,17 @@
                                                             <RowDefinition Height="Auto"/>
                                                         </Grid.RowDefinitions>
                                                         <StackPanel Margin="0,0,20,0">
-                                                            <controls:HighlightedTextBlock SourceText="{Binding SourceText}"
+                                                            <controls:HighlightedTextBlock SourceText="{Binding SourcePreview}"
                                                                                            HighlightText="{Binding DataContext.HistoryKeyword, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                                                           TextWrapping="Wrap"
-                                                                                           MaxHeight="34"
-                                                                                           FontSize="13"
+                                                                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                                                           FontSize="13" FontWeight="SemiBold"
                                                                                            Foreground="{DynamicResource AppTextBrush}"/>
-                                                            <controls:HighlightedTextBlock SourceText="{Binding TranslatedText}"
+                                                            <controls:HighlightedTextBlock SourceText="{Binding TranslationPreview}"
                                                                                            HighlightText="{Binding DataContext.HistoryKeyword, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                                                           TextWrapping="Wrap"
-                                                                                           MaxHeight="32"
+                                                                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                                                                            Foreground="{DynamicResource AppMutedTextBrush}"
-                                                                                           FontSize="12"
-                                                                                           Margin="0,3,0,0"/>
+                                                                                           FontSize="13"
+                                                                                           Margin="0,6,0,0"/>
                                                         </StackPanel>
                                                         <Border Width="17" Height="17" CornerRadius="5" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                                 IsHitTestVisible="False" Background="{DynamicResource AppAccentSolidBrush}">
@@ -768,46 +887,60 @@
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </Border.Style>
-                                                            <Path Data="M0,3 L3,6 L8,0" Stroke="White" StrokeThickness="1.5"
-                                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Check}" Width="14" Height="14" Foreground="White"/>
+
                                                         </Border>
-                                                        <Grid Grid.Row="1" Margin="0,6,0,0">
+                                                        <Grid Grid.Row="1" Height="28" Margin="0,4,0,0">
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*"/>
                                                                 <ColumnDefinition Width="Auto"/>
                                                             </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding CreatedAt, StringFormat={}{0:MM-dd HH:mm}}"
+                                                            <Border Width="18" Height="18" HorizontalAlignment="Left" Background="#F5F7FF" CornerRadius="5" Padding="1"><Image Source="{Binding ProviderIcon}" RenderTransformOrigin=".5,.5" RenderTransform="{Binding ProviderIcon, Converter={StaticResource BrandScale}}"/></Border>
+                                                    <TextBlock Text="{Binding Model}" ToolTip="{Binding Provider}" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12"
+                                                                       VerticalAlignment="Center" Margin="23,0,43,0" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock HorizontalAlignment="Right" Text="{Binding CreatedAt, StringFormat={}{0:HH:mm}}" ToolTip="{Binding CreatedAt}"
                                                                        Foreground="{DynamicResource AppMutedTextBrush}" FontSize="11"
                                                                        FontFamily="Consolas" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <Button Content="&#xE8C8;" Style="{StaticResource HistoryIconButtonStyle}" Margin="4,0,0,0"
+                                                            <StackPanel Grid.ColumnSpan="2" HorizontalAlignment="Right" Background="{DynamicResource AppCardBrush}" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <StackPanel.Style>
+                                                                    <Style TargetType="StackPanel">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </StackPanel.Style>
+                                                                <Button Width="Auto" Padding="4,0" FontFamily="Segoe UI, Microsoft YaHei UI" Style="{StaticResource HistoryIconButtonStyle}" Margin="4,0,0,0"
                                                                         Command="{Binding DataContext.CopyHistorySourceCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                                         CommandParameter="{Binding}"
                                                                         AutomationProperties.Name="{DynamicResource TooltipCopySource}"
-                                                                        ToolTip="{DynamicResource TooltipCopySource}"/>
-                                                                <Button Content="&#xE8C8;" Style="{StaticResource HistoryIconButtonStyle}" Margin="4,0,0,0"
+                                                                        ToolTip="{DynamicResource TooltipCopySource}"><StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.FileText}" Width="15" Height="15" Margin="0,0,4,0"/><TextBlock Text="{DynamicResource SourceShort}" VerticalAlignment="Center"/></StackPanel></Button>
+                                                                <Button Width="Auto" Padding="4,0" FontFamily="Segoe UI, Microsoft YaHei UI" Style="{StaticResource HistoryIconButtonStyle}" Margin="4,0,0,0"
                                                                         Command="{Binding DataContext.CopyHistoryTranslationCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                                         CommandParameter="{Binding}"
                                                                         AutomationProperties.Name="{DynamicResource TooltipCopyTranslation}"
-                                                                        ToolTip="{DynamicResource TooltipCopyTranslation}"/>
-                                                                <Button Content="&#xE74D;" Style="{StaticResource HistoryDeleteButtonStyle}" Margin="4,0,0,0"
+                                                                        ToolTip="{DynamicResource TooltipCopyTranslation}"><StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Copy}" Width="15" Height="15" Margin="0,0,4,0"/><TextBlock Text="{DynamicResource ResultShort}" VerticalAlignment="Center"/></StackPanel></Button>
+                                                                <Button Style="{StaticResource HistoryDeleteButtonStyle}" Margin="4,0,0,0"
                                                                         Command="{Binding DataContext.DeleteHistoryItemCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                                         CommandParameter="{Binding}"
                                                                         AutomationProperties.Name="{DynamicResource TooltipDelete}"
-                                                                        ToolTip="{DynamicResource TooltipDelete}"/>
+                                                                        ToolTip="{DynamicResource TooltipDelete}">
+                                                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Trash2}" Width="16" Height="16" />
+                                                                </Button>
                                                             </StackPanel>
                                                         </Grid>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
                                         </ListBox>
-                                        <TextBlock Text="{DynamicResource MainNoHistory}"
+                                        <StackPanel
                                                    HorizontalAlignment="Center"
                                                    VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource AppMutedTextBrush}"
-                                                   FontSize="12">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
+                                                   TextElement.Foreground="{DynamicResource AppMutedTextBrush}"
+                                                   TextElement.FontSize="12">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                     <Style.Triggers>
                                                         <MultiDataTrigger>
@@ -820,11 +953,23 @@
                                                         </MultiDataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </TextBlock.Style>
+                                            </StackPanel.Style>
+                                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Inbox}" Width="30" Height="30" Margin="0,0,0,10" HorizontalAlignment="Center"/>
+                                        <TextBlock HorizontalAlignment="Center">
+                                            <TextBlock.Style><Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{DynamicResource EmptyHistory}"/>
+                                                <Style.Triggers><DataTrigger Binding="{Binding HasHistoryFilter}" Value="True">
+                                                    <Setter Property="Text" Value="{DynamicResource MainNoHistory}"/>
+                                                </DataTrigger></Style.Triggers>
+                                            </Style></TextBlock.Style>
                                         </TextBlock>
+                                    </StackPanel>
                                     </Grid>
 
                                     <Grid Grid.Row="2" Margin="0,5,0,0">
+                                        <Grid.Style><Style TargetType="Grid">
+                                            <Style.Triggers><DataTrigger Binding="{Binding HistoryTotalCount}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                        </Style></Grid.Style>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="1"/>
                                             <RowDefinition Height="Auto"/>
@@ -834,20 +979,48 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <Border Grid.ColumnSpan="2" Background="{DynamicResource AppStrokeBrush}"/>
-                                        <DockPanel Grid.Row="1" Margin="0,7,0,0" VerticalAlignment="Center">
-                                            <Button Content="&#xE74D;" Command="{Binding DeleteSelectedHistoryCommand}" IsEnabled="{Binding HasSelectedHistoryItems}"
-                                                    Style="{StaticResource HistoryDeleteButtonStyle}"
-                                                    AutomationProperties.Name="{DynamicResource TooltipDeleteSelected}" ToolTip="{DynamicResource TooltipDeleteSelected}"/>
-                                            <TextBlock Text="{Binding SelectedHistorySummary}" Foreground="{DynamicResource AppMutedTextBrush}"
-                                                       FontSize="11" Margin="6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        </DockPanel>
+                                        <StackPanel Orientation="Horizontal" Grid.Row="1" Margin="0,7,0,0" VerticalAlignment="Center">
+                                            <ToggleButton x:Name="ManageHistory" FontSize="12" Style="{StaticResource ModernToggleButtonStyle}" Padding="6,0" Margin="0" Height="29">
+                                                <TextBlock>
+                                                    <TextBlock.Style><Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="{DynamicResource ManageHistory}"/>
+                                                        <Style.Triggers><DataTrigger Binding="{Binding IsChecked,ElementName=ManageHistory}" Value="True">
+                                                            <Setter Property="Text" Value="{DynamicResource BackHistory}"/>
+                                                        </DataTrigger></Style.Triggers>
+                                                    </Style></TextBlock.Style>
+                                                </TextBlock>
+                                            </ToggleButton>
+                                            <StackPanel Orientation="Horizontal" Visibility="{Binding IsChecked, ElementName=ManageHistory, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <Button Command="{Binding DeleteSelectedHistoryCommand}" IsEnabled="{Binding HasSelectedHistoryItems}"
+                                                        Style="{StaticResource ChromeButtonStyle}" Padding="5,0" FontSize="12" Margin="5,0,0,0"
+                                                        Height="29" Content="{DynamicResource TooltipDeleteSelected}" ToolTip="{Binding SelectedHistorySummary}"/>
+                                                <Button Command="{Binding ClearHistoryCommand}" Foreground="{DynamicResource AppDangerBrush}"
+                                                        Style="{StaticResource ChromeButtonStyle}" Padding="5,0" FontSize="12" Margin="5,0,0,0"
+                                                        Height="29" Content="{DynamicResource TooltipClearHistory}"/>
+                                            </StackPanel>
+                                            <TextBlock Margin="7,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" Text="{Binding HistoryCountLabel}" ToolTip="{Binding SelectedHistorySummary}">
+                                                <TextBlock.Style><Style TargetType="TextBlock">
+                                                    <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=ManageHistory}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                                </Style></TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+
                                         <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,7,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="&#xE76B;" Command="{Binding PreviousHistoryPageCommand}" IsEnabled="{Binding CanHistoryPrevious}"
-                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Previous page" ToolTip="Previous"/>
+                                            <StackPanel.Style><Style TargetType="StackPanel">
+                                                <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=ManageHistory}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger></Style.Triggers>
+                                            </Style></StackPanel.Style>
+                                            <Button Command="{Binding PreviousHistoryPageCommand}" IsEnabled="{Binding CanHistoryPrevious}"
+                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Previous page" ToolTip="Previous">
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ChevronLeft}" Width="16" Height="16" />
+                                            </Button>
                                             <TextBlock Text="{Binding HistoryPageDisplay}" Margin="7,0" VerticalAlignment="Center"
                                                        FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}"/>
-                                            <Button Content="&#xE76C;" Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding CanHistoryNext}"
-                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Next page" ToolTip="Next"/>
+                                            <Button Command="{Binding NextHistoryPageCommand}" IsEnabled="{Binding CanHistoryNext}"
+                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Next page" ToolTip="Next">
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ChevronRight}" Width="16" Height="16" />
+                                            </Button>
                                         </StackPanel>
                                     </Grid>
                                 </Grid>
@@ -883,12 +1056,14 @@
                                                         <Border Style="{StaticResource HistoryOperationStatusStyle}" Margin="0,0,6,0">
                                                             <TextBlock Text="{Binding Status}" FontSize="11"/>
                                                         </Border>
-                                                        <Button Content="&#xE946;"
+                                                        <Button
                                                                 Tag="{Binding}"
                                                                 Click="OperationDetailButton_Click"
                                                                 Style="{StaticResource HistoryIconButtonStyle}"
                                                                 AutomationProperties.Name="{DynamicResource TooltipOperationDetails}"
-                                                                ToolTip="{DynamicResource TooltipOperationDetails}"/>
+                                                                ToolTip="{DynamicResource TooltipOperationDetails}">
+                                                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.NotebookText}" Width="16" Height="16" />
+                                                        </Button>
                                                     </StackPanel>
                                                 </Grid>
                                             </DataTemplate>
@@ -896,12 +1071,16 @@
                                     </ListBox>
                                     <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppStrokeBrush}" Padding="0,7,0,0" Margin="0,5,0,0">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="&#xE76B;" Command="{Binding PreviousOperationHistoryPageCommand}" IsEnabled="{Binding CanOperationHistoryPrevious}"
-                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Previous page" ToolTip="Previous"/>
+                                            <Button Command="{Binding PreviousOperationHistoryPageCommand}" IsEnabled="{Binding CanOperationHistoryPrevious}"
+                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Previous page" ToolTip="Previous">
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ChevronLeft}" Width="16" Height="16" />
+                                            </Button>
                                             <TextBlock Text="{Binding OperationHistoryPageDisplay}" Margin="7,0" VerticalAlignment="Center"
                                                        FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}"/>
-                                            <Button Content="&#xE76C;" Command="{Binding NextOperationHistoryPageCommand}" IsEnabled="{Binding CanOperationHistoryNext}"
-                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Next page" ToolTip="Next"/>
+                                            <Button Command="{Binding NextOperationHistoryPageCommand}" IsEnabled="{Binding CanOperationHistoryNext}"
+                                                    Style="{StaticResource HistoryIconButtonStyle}" AutomationProperties.Name="Next page" ToolTip="Next">
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ChevronRight}" Width="16" Height="16" />
+                                            </Button>
                                         </StackPanel>
                                     </Border>
                                 </Grid>
@@ -911,52 +1090,28 @@
                 </Border>
             </Grid>
 
-            <Border Grid.Row="2" Margin="0,12,0,0" Padding="0,10,0,0"
-                    BorderThickness="0,1,0,0" BorderBrush="{DynamicResource AppStrokeBrush}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{DynamicResource MainDatabaseFirst}" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}" Margin="0,0,8,0"/>
-                        <ToggleButton IsChecked="{Binding PrioritizeDatabaseQuery}" IsEnabled="{Binding IsDatabaseAvailable}"
-                                      AutomationProperties.Name="{DynamicResource MainDatabaseFirst}" Style="{StaticResource SwitchToggleStyle}"/>
-                    </StackPanel>
-                    <TextBlock Text="{DynamicResource MainDatabaseOffline}" TextWrapping="Wrap" MaxWidth="200" FontSize="11"
-                               Foreground="{DynamicResource AppMutedTextBrush}" Margin="0,4,0,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsDatabaseAvailable}" Value="False">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
-                <TextBlock Grid.Column="1" x:Name="LayoutIndicator" Foreground="{DynamicResource AppMutedTextBrush}" FontSize="12"
-                           VerticalAlignment="Center" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0">
-                    <Run Text="{DynamicResource MainLayoutPrefix}"/>
-                    <Run Text="{Binding ActiveLayoutPreset.Name}"/>
-                </TextBlock>
-                <StackPanel x:Name="FooterActions" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="{DynamicResource MainClear}" Command="{Binding ClearCommand}" Style="{StaticResource ChromeButtonStyle}" MinWidth="72" FontSize="14"/>
-                    <Button Content="{DynamicResource MainTranslate}" Command="{Binding TranslateCommand}" Style="{StaticResource PrimaryButtonStyle}" MinWidth="164" Margin="8,0,0,0"/>
-                    <Button Content="{DynamicResource MainCopyResult}" Command="{Binding CopyResultCommand}" Style="{StaticResource ChromeButtonStyle}" MinWidth="108" Margin="8,0,0,0" FontSize="14"/>
-                </StackPanel>
-            </Grid>
             </Border>
+            <DockPanel Grid.Row="2" Margin="9,0" LastChildFill="False" VerticalAlignment="Center" TextElement.FontSize="12">
+                <TextBlock DockPanel.Dock="Right" Text="TranSnow Casement   ·   v1.0.2" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}"/>
+                <Ellipse Width="7" Height="7" Margin="0,0,7,0">
+                    <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{DynamicResource AppSuccessBrush}"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding IsDatabaseAvailable}" Value="False"><Setter Property="Fill" Value="{DynamicResource AppDangerBrush}"/></DataTrigger></Style.Triggers>
+                    </Style></Ellipse.Style>
+                </Ellipse>
+                <TextBlock VerticalAlignment="Center">
+                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{DynamicResource StorageOk}"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding IsDatabaseAvailable}" Value="False"><Setter Property="Text" Value="{DynamicResource StorageFail}"/></DataTrigger></Style.Triggers>
+                    </Style></TextBlock.Style>
+                </TextBlock>
+                <Border Width="1" Margin="14,5" Background="{DynamicResource AppMutedTextBrush}" Opacity=".35"/>
+                <TextBlock Text="{DynamicResource MainDatabaseFirst}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ToggleButton IsChecked="{Binding PrioritizeDatabaseQuery}" IsEnabled="{Binding IsDatabaseAvailable}" AutomationProperties.Name="{DynamicResource MainDatabaseFirst}" Style="{StaticResource SwitchToggleStyle}">
+                    <ToggleButton.LayoutTransform><ScaleTransform ScaleX=".73" ScaleY=".73"/></ToggleButton.LayoutTransform>
+                </ToggleButton>
+            </DockPanel>
         </Grid>
     </Border>
+        </Grid>
 
     <Border Width="8" HorizontalAlignment="Left" Background="Transparent" Cursor="SizeWE" Tag="Left" Panel.ZIndex="100" MouseLeftButtonDown="ResizeGrip_MouseLeftButtonDown"/>
     <Border Width="8" HorizontalAlignment="Right" Background="Transparent" Cursor="SizeWE" Tag="Right" Panel.ZIndex="100" MouseLeftButtonDown="ResizeGrip_MouseLeftButtonDown"/>

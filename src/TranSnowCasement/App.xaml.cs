@@ -66,7 +66,7 @@ namespace TranSnowCasement
                 Dispatcher.BeginInvoke(ActivateMostRecentWindow));
 
             LocalizationService.Apply(_configService.CurrentConfig.AppLanguage);
-            ThemeService.Apply(_configService.CurrentConfig.ThemeMode);
+            ThemeService.ApplyPrism(_configService.CurrentConfig);
 
             // Initialize Tray Icon
             _trayIcon = LoadTrayIcon();
@@ -78,11 +78,11 @@ namespace TranSnowCasement
             
             // Context Menu
             var contextMenu = new System.Windows.Controls.ContextMenu();
-            var openItem = new System.Windows.Controls.MenuItem { Header = "Open Translator" };
+            var openItem = new System.Windows.Controls.MenuItem { Header = _configService.CurrentConfig.AppLanguage == "en-US" ? "Open Translator" : "打开雪窗译" };
             openItem.Click += (s, args) => ShowMainWindow();
             contextMenu.Items.Add(openItem);
 
-            var exitItem = new System.Windows.Controls.MenuItem { Header = "Exit" };
+            var exitItem = new System.Windows.Controls.MenuItem { Header = _configService.CurrentConfig.AppLanguage == "en-US" ? "Exit" : "退出" };
             exitItem.Click += (s, args) => Shutdown();
             contextMenu.Items.Add(exitItem);
 

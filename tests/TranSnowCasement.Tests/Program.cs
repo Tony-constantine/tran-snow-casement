@@ -32,10 +32,12 @@ var layoutPath = Path.Combine(testRoot, "layouts.json");
 
 try
 {
+    CheckShadowDefaultsAndGeometry();
     RunOnSta(() => FitsMigrationDialogsWithinWorkArea(Path.Combine(testRoot, "migration-dialogs")));
     ProtectsInvalidAndExternallyEditedEnv(Path.Combine(testRoot, "env-protected"));
     IsolatesMigratedProviderCredentials(Path.Combine(testRoot, "env-isolated-credentials"));
-    ProvidesFiveBuiltInLayouts(Path.Combine(testRoot, "built-ins.json"));
+    ChecksStreamResponses().GetAwaiter().GetResult();
+    ProvidesSixBuiltInLayouts(Path.Combine(testRoot, "built-ins.json"));
     PreservesLegacyMyLayoutSlot(Path.Combine(testRoot, "legacy.json"));
     SavesMultipleVisibleCustomLayoutsAndPersistsActive(Path.Combine(testRoot, "multiple.json"));
     UpdatesRenamesDeletesAndResetsCustomLayouts(Path.Combine(testRoot, "manage.json"));
@@ -94,7 +96,7 @@ static void PreservesInvalidLayoutFile(string layoutPath)
     const string corrupted = "{\"CustomLayouts\": [";
     File.WriteAllText(layoutPath, corrupted);
     var service = new LayoutPresetService(layoutPath);
-    AssertEqual(5, service.GetVisibleLayoutPresets().Count, "Built-in layouts remain available");
+    AssertEqual(6, service.GetVisibleLayoutPresets().Count, "Built-in layouts remain available");
 
     try
     {
@@ -187,11 +189,12 @@ static void FitsMigrationDialogsWithinWorkArea(string folder)
     }
 }
 
-static void ProvidesFiveBuiltInLayouts(string layoutPath)
+static void ProvidesSixBuiltInLayouts(string layoutPath)
 {
     var service = new LayoutPresetService(layoutPath);
 
-    AssertEqual(5, service.BuiltInLayouts.Count, "Built-in layout count");
+    AssertEqual("input-focused", service.BuiltInLayouts[5].Id, "Prism focus layout");
+    AssertEqual(6, service.BuiltInLayouts.Count, "Built-in layout count");
     AssertEqual("classic-vertical-history", service.BuiltInLayouts[0].Id, "Default layout id");
     AssertEqual(InputOutputOrientation.Vertical, service.BuiltInLayouts[0].InputOutputOrientation, "Default layout orientation");
     AssertEqual(true, service.BuiltInLayouts[0].HistoryVisible, "Default layout history visibility");
@@ -232,7 +235,7 @@ static void SavesMultipleVisibleCustomLayoutsAndPersistsActive(string layoutPath
     AssertEqual(4, reloaded.CustomLayouts.Count, "Saved custom layout count");
     AssertEqual(fourth.Id, reloaded.ActiveLayoutId, "Persisted active custom layout id");
     AssertEqual("Archive", reloaded.CustomLayouts[0].Name, "Newest custom layout first");
-    AssertEqual(LayoutPresetService.MaxVisibleCustomLayouts + 5, reloaded.GetVisibleLayoutPresets().Count, "Visible layout count includes limited custom layouts");
+    AssertEqual(LayoutPresetService.MaxVisibleCustomLayouts + 6, reloaded.GetVisibleLayoutPresets().Count, "Visible layout count includes limited custom layouts");
     AssertEqual(fourth.Id, reloaded.GetActiveLayout()?.Id, "Active layout reload");
 
     AssertEqual("Reading", first.Name, "First custom name");
@@ -904,6 +907,12 @@ static void ModelOptionEventsPreserveProviderCards(string folder)
 static void CleansTranslationReasoningWrappersWithoutChangingContent()
 {
     const string source = "Translate this sentence.";
+    const string orphan = "Okay, the user wants a translation.\r\n\r\nWait, choose a single term.\r\n</think>\r\n\r\nPaper";
+    AssertEqual("Paper", TranslationOutputCleaner.Clean(orphan, "论文"), "Missing reasoning opener before multiple paragraphs");
+    AssertEqual("Paper", TranslationOutputCleaner.Clean("notes</THINK>Paper", "论文"), "Adjacent mixed case closing tag");
+    AssertEqual("", TranslationOutputCleaner.Clean("notes\n</think>\n", "论文"), "Reasoning without translation");
+    AssertEqual("A\nB", TranslationOutputCleaner.Clean("notes</analysis>\nA\nB", "论文"), "Keep multiline final answer");
+    AssertEqual("text</think>literal", TranslationOutputCleaner.Clean("text</think>literal", "文</think>字"), "Source XML remains literal");
     AssertEqual("这是译文。", TranslationOutputCleaner.Clean("</think>\r\n\r\n这是译文。", source), "Screenshot orphan closing think marker is removed");
     AssertEqual("这是译文。", TranslationOutputCleaner.Clean("<think>Choose the natural wording.</think>\n这是译文。", source), "Complete thinking block is removed");
     AssertEqual("第一行译文。\n第二行译文。", TranslationOutputCleaner.Clean("<think>\r\nFirst internal step.\r\nSecond internal step.\r\n</think>\r\n第一行译文。\n第二行译文。", source), "Multiline reasoning is removed while translation line breaks remain");
@@ -962,6 +971,7 @@ static async Task TranslationServicesCleanOutputsAndPreserveRequests()
     foreach (var openAi in new[] { false, true })
     {
         await VerifyResponse(openAi, MakeResponse(openAi, "</think>\r\n訳文です。"), "訳文です。", source);
+        await VerifyResponse(openAi, MakeResponse(openAi, "notes about wording\n</think>\nPaper"), "Paper", "论文");
         await VerifyResponse(openAi, MakeResponse(openAi, "<think>Unfinished private reasoning"), null, source);
         await VerifyResponse(openAi, MakeResponse(openAi, "  \r\n"), null, source);
         await VerifyResponse(openAi, openAi ? "{\"choices\":[]}" : "{}", null, source);
@@ -1014,6 +1024,7 @@ static async Task TranslationServicesCleanOutputsAndPreserveRequests()
         else
         {
             AssertEqual(false, payload.GetProperty("stream").GetBoolean(), "Ollama uses a complete response");
+            AssertEqual(false, payload.GetProperty("think").GetBoolean(), "Ollama requests direct translation");
             userPrompt = payload.GetProperty("prompt").GetString()!;
             instructions = userPrompt[..^sourceText.Length];
         }
@@ -1427,6 +1438,8 @@ static void ReadingHistoryPreservesCurrentTranslationSettings(string folder)
     var otherProvider = service.CurrentConfig.Providers[1];
     var histories = new (HistoryItem Item, string ExpectedTranslation)[]
     {
+        (new HistoryItem { Provider = providerBefore, Model = modelBefore, TargetLanguage = "English",
+            SourceText = "论文", TranslatedText = "Preamble\n</think>\n\nPaper" }, "Paper"),
         (new HistoryItem
         {
             Provider = "RemovedProvider", Model = "retired-model", TargetLanguage = "French",
@@ -1525,8 +1538,30 @@ static void RunOnSta(Action action)
     if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
 }
 
+static void CheckShadowDefaultsAndGeometry()
+{
+    var defaults = new ShadowOptions();
+    AssertEqual(defaults, JsonSerializer.Deserialize<AppConfig>("{}")!.Shadows, "Legacy profiles default to layered shadows");
+    AssertEqual(160, (defaults with { Strength=500 }).Normalized().Strength, "Maximum intensity");
+    AssertEqual(0, (defaults with { Strength=-1 }).Normalized().Strength, "Minimum intensity");
+    static ShadowPalette Palette(ShadowOptions options, bool dark=false) =>
+        new(options, dark, default, default, default, default);
+
+    var tone = Palette(defaults);
+    AssertEqual("box-shadow: none;", tone.Css(0), "Flat layer");
+    AssertEqual(3, tone.Layers(2).Length, "Three separate layers");
+    AssertEqual(13.02, Math.Round(tone.Layers(2)[2].Blur,2), "L2 blur");
+    AssertEqual(49.5, tone.Layers(4)[2].Blur, "L4 blur");
+    AssertEqual(0d, Palette(defaults with { Contact=false }).Layers(2)[0].Alpha, "Independent contact layer");
+    AssertEqual("box-shadow: none;", Palette(defaults with { Strength=0 }).Css(4), "Zero strength");
+    AssertEqual(0, Palette(defaults with { Layered=false }).Layers(4).Length, "Original mode");
+    AssertEqual(1.72, Math.Round(Palette(defaults,true).Layers(2)[1].Alpha/tone.Layers(2)[1].Alpha,2), "Dark multiplier");
+    AssertEqual(true, tone.Layers(3,true,true)[1].Y > tone.Layers(3,true)[1].Y, "Primary hover");
+}
+
 static void ApplyAllSettingsFixture(AppConfig config)
 {
+    config.Shadows = new ShadowOptions(false, 125, false, true, false);
     config.DefaultTargetLanguage = "Japanese";
     config.SelectedProvider = "Ollama";
     config.SelectedModel = "huihui_ai/hunyuan-mt-abliterated:latest";
@@ -1594,6 +1629,7 @@ static void ApplyAllSettingsFixture(AppConfig config)
 
 static void AssertAllSettingsFixture(AppConfig config)
 {
+    AssertEqual(new ShadowOptions(false, 125, false, true, false), config.Shadows, "Shadow preferences round trip");
     AssertEqual("Japanese", config.DefaultTargetLanguage, "Reload env default target language");
     AssertEqual("Ollama", config.SelectedProvider, "Reload env selected provider");
     AssertEqual("huihui_ai/hunyuan-mt-abliterated:latest", config.SelectedModel, "Reload env selected model");
@@ -1761,6 +1797,17 @@ static void TestsCasementStorage(string folder)
     var page = store.GetHistoryPage(1, 10, "APPLE", null, false, null, null);
     AssertEqual(2, page.Total, "Substring search");
     AssertEqual("apple", page.Items[0].SourceText, "Exact match first");
+    var migrated = Path.Combine(folder, "migrated.sqlite3");
+    var import = typeof(SqliteCacheService).GetMethod("ImportPreviousHistory", BindingFlags.NonPublic | BindingFlags.Static)!;
+    import.Invoke(null, new object[] { store.DatabasePath, migrated });
+    var copy = new SqliteCacheService(migrated, initialize: false);
+    AssertEqual(true, copy.TryCheckIntegrity(out error), error);
+    AssertEqual(2, copy.GetHistoryCount(null, null, false), "Legacy snapshot includes both translations");
+    copy.ClearHistory();
+    import.Invoke(null, new object[] { store.DatabasePath, migrated });
+    AssertEqual(0, copy.GetHistoryCount(null, null, false), "Existing destination is never replaced");
+    AssertEqual(2, store.GetHistoryCount(null, null, false), "Legacy history is intact");
+    AssertEqual(@"Q:\TranSnowEmber\data\history.sqlite3", new SqliteCacheService(initialize: false).DatabasePath, "Default history location");
     var backup = Path.Combine(folder, "backup.sqlite3");
     AssertEqual(true, store.TryBackup(backup, out error), error);
     AssertEqual(false, store.TryBackup(backup, out error), "Backup preserves existing file");
@@ -1793,19 +1840,62 @@ static void TestsProfileImport(string folder)
     AssertEqual(false, File.Exists(Path.Combine(folder, ".env")), "Normal startup does not create plaintext configuration");
 }
 
+static async Task ChecksStreamResponses()
+{
+    foreach (var ollama in new[] { false, true })
+    {
+        string Content(string value) => ollama
+            ? JsonSerializer.Serialize(new { response = value, done = false }) + "\n"
+            : "data: " + JsonSerializer.Serialize(new { choices = new[] { new { delta = new { content = value } } } }) + "\n\n";
+        var end = ollama ? "{\"done\":true}\n" : "data: [DONE]\n";
+        var reasoning = ollama ? "{\"thinking\":\"private\"}\n"
+            : "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"private\"}}]}\n\n";
+        foreach (var (payload, expected, firstPreview) in new (string, string?, string?)[]
+        {
+            (Content("你") + Content("好") + end, "你好", null),
+            (Content("你"), null, null),
+            (reasoning + Content("你") + Content("好") + end, "你好", "你"),
+            (Content("Okay, the user") + Content(" wants a term.\\n</thi") + Content("nk>\n\nPaper") + end, "Paper", null),
+            (Content("private") + Content("</think>") + end, null, null),
+            (Content("<thi") + Content("nk>private</think>\nPaper") + end, "Paper", null)
+        })
+        {
+            using var handler = new StubTranslationHttpHandler(payload, ollama ? "application/x-ndjson" : "text/event-stream");
+            using var client = new HttpClient(handler) { BaseAddress = new Uri("https://translation.invalid/") };
+            ITranslationService service = ollama ? new OllamaService() : new OpenAiCompatibleService("https://translation.invalid/v1", "");
+            var field = service.GetType().GetField("_httpClient", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            ((HttpClient)field.GetValue(service)!).Dispose();
+            field.SetValue(service, client);
+            var chunks = new List<string>();
+            var result = await service.TranslateAsync(new TranslationRequest { SourceText = "Hi", Preview = chunks.Add });
+            AssertEqual(expected != null, result.IsSuccess, "Incomplete and reasoning-only streams are rejected");
+            if (expected != null) AssertEqual(expected, result.TranslatedText, "Stream translation");
+            if (firstPreview != null) AssertEqual(firstPreview, chunks.First(), "Separate reasoning channel supports incremental preview");
+            AssertEqual(true, chunks.All(part => expected?.StartsWith(part, StringComparison.Ordinal) == true),
+                "No preamble, partial marker, or thinking may reach the preview");
+            AssertEqual(true, handler.RequestBodies.Single().Contains("\"stream\":true"), "Requests stream");
+        }
+    }
+}
+
 sealed class StubTranslationHttpHandler : HttpMessageHandler
 {
     private readonly string _responseJson;
     public List<string> RequestBodies { get; } = new();
 
-    public StubTranslationHttpHandler(string responseJson) => _responseJson = responseJson;
+    private readonly string _type;
+    public StubTranslationHttpHandler(string responseJson, string type = "application/json")
+    {
+        _type = type;
+        _responseJson = responseJson;
+    }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         RequestBodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
         return new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StringContent(_responseJson, Encoding.UTF8, "application/json")
+            Content = new StringContent(_responseJson, Encoding.UTF8, _type)
         };
     }
 }

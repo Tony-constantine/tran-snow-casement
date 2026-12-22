@@ -20,6 +20,14 @@ namespace TranSnowCasement.Services
         public string SelectedModel { get; set; } = "";
         public List<TranslationProviderConfig> Providers { get; set; } = new();
         public bool PrioritizeDatabaseQuery { get; set; } = true;
+        public int PrismPair { get; set; }
+        public bool StreamTranslations { get; set; } = true;
+        public bool FollowLight { get; set; }
+        public ShadowOptions Shadows { get; set; } = new();
+        public bool ReduceMotion { get; set; }
+        public bool ShowMountains { get; set; } = true;
+        public int GlassOpacity { get; set; } = 68;
+        public int ReadingSize { get; set; } = 17;
         public string ThemeMode { get; set; } = "System";
         public string AppLanguage { get; set; } = "zh-CN";
         
@@ -112,7 +120,9 @@ namespace TranSnowCasement.Services
 
             _usesEnvironmentFile = !string.IsNullOrWhiteSpace(envPath);
             _envPath = _usesEnvironmentFile ? Path.GetFullPath(envPath!, AppContext.BaseDirectory) : string.Empty;
-            Storage = new SqliteCacheService(Path.Combine(ProfileDirectory, "data", "history.sqlite3"), initialize: false);
+            // Explicit profiles (including tests) keep their own database.
+            Storage = new SqliteCacheService(string.IsNullOrWhiteSpace(configPath)
+                ? null : Path.Combine(ProfileDirectory, "data", "history.sqlite3"), initialize: false);
             LoadConfig();
         }
 
@@ -447,6 +457,8 @@ namespace TranSnowCasement.Services
             {
                 config.PrioritizeDatabaseQuery = prioritizeDatabaseQuery;
             }
+            if (env.TryGetValue("PRISM_SHADOWS", out var shadowJson))
+                config.Shadows = JsonSerializer.Deserialize<ShadowOptions>(shadowJson) ?? new();
             if (env.TryGetValue("THEME_MODE", out var themeMode))
             {
                 config.ThemeMode = themeMode;
@@ -560,6 +572,7 @@ namespace TranSnowCasement.Services
             values["SELECTED_MODEL"] = config.SelectedModel ?? string.Empty;
             values["TRANSLATION_PROVIDERS"] = JsonSerializer.Serialize(config.Providers);
             values["PRIORITIZE_DATABASE_QUERY"] = config.PrioritizeDatabaseQuery ? "true" : "false";
+            values["PRISM_SHADOWS"] = JsonSerializer.Serialize(config.Shadows);
             values["THEME_MODE"] = config.ThemeMode ?? "System";
             values["APP_LANGUAGE"] = LocalizationService.Normalize(config.AppLanguage);
             values["OLLAMA_BASE_URL"] = config.OllamaBaseUrl ?? string.Empty;
@@ -862,6 +875,7 @@ namespace TranSnowCasement.Services
 
         private void NormalizeConfigDefaults(AppConfig config)
         {
+            config.Shadows = config.Shadows?.Normalized() ?? new();
             config.OllamaBaseUrl = string.IsNullOrWhiteSpace(config.OllamaBaseUrl) ? "http://localhost:11434" : config.OllamaBaseUrl;
             config.OllamaModel = string.IsNullOrWhiteSpace(config.OllamaModel) ? "llama3" : config.OllamaModel;
             config.SiliconFlowBaseUrl = string.IsNullOrWhiteSpace(config.SiliconFlowBaseUrl) ? "https://api.siliconflow.cn/v1" : config.SiliconFlowBaseUrl;

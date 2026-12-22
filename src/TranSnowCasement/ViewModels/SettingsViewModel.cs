@@ -19,6 +19,7 @@ namespace TranSnowCasement.ViewModels
 {
     public partial class ProviderSettingsItem : ObservableObject
     {
+        [ObservableProperty] private bool _isEditing;
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(NavigationLabel))]
         private string _name = string.Empty;
@@ -253,6 +254,35 @@ namespace TranSnowCasement.ViewModels
 
         public ObservableCollection<ProviderSettingsItem> TranslationProviders { get; } = new();
         public ObservableCollection<string> ProviderNames { get; } = new();
+        [ObservableProperty] private int _prismPair;
+        [ObservableProperty] private bool _streamTranslations;
+        [ObservableProperty] private bool _followLight;
+        [ObservableProperty] private bool _layeredShadows = true;
+        [ObservableProperty] private int _shadowStrength = 100;
+        [ObservableProperty] private bool _shadowContact = true;
+        [ObservableProperty] private bool _shadowKey = true;
+        [ObservableProperty] private bool _shadowAmbient = true;
+
+        public ShadowOptions ShadowDraft => new ShadowOptions(LayeredShadows, ShadowStrength,
+            ShadowContact, ShadowKey, ShadowAmbient).Normalized();
+
+        private void LoadShadows(ShadowOptions options)
+        {
+            LayeredShadows = options.Layered;
+            ShadowStrength = options.Strength;
+            ShadowContact = options.Contact;
+            ShadowKey = options.Key;
+            ShadowAmbient = options.Ambient;
+        }
+
+        [RelayCommand]
+        private void ResetShadows() => LoadShadows(new());
+
+        [ObservableProperty] private bool _reduceMotion;
+        [ObservableProperty] private bool _showMountains;
+        [ObservableProperty] private int _glassOpacity;
+        [ObservableProperty] private int _readingSize;
+
         public ObservableCollection<string> ThemeModes { get; } = new() { "System", "Light", "Dark" };
         public ObservableCollection<SettingOption> AppLanguageOptions { get; } = new()
         {
@@ -279,6 +309,14 @@ namespace TranSnowCasement.ViewModels
             LoadProviderSettings(config);
             SelectedProvider = string.IsNullOrWhiteSpace(config.SelectedProvider) ? "Ollama" : config.SelectedProvider;
             DefaultLanguage = config.DefaultTargetLanguage;
+            PrismPair = Math.Clamp(config.PrismPair, 0, 3);
+            StreamTranslations = config.StreamTranslations;
+            FollowLight = config.FollowLight;
+            LoadShadows(config.Shadows);
+            ReduceMotion = config.ReduceMotion;
+            ShowMountains = config.ShowMountains;
+            GlassOpacity = Math.Clamp(config.GlassOpacity, 35, 100);
+            ReadingSize = Math.Clamp(config.ReadingSize, 14, 24);
             ThemeMode = string.IsNullOrWhiteSpace(config.ThemeMode) ? "System" : config.ThemeMode;
             AppLanguage = LocalizationService.Normalize(config.AppLanguage);
 
@@ -330,6 +368,14 @@ namespace TranSnowCasement.ViewModels
             config.SelectedProvider = SelectedProvider;
             config.DefaultTargetLanguage = DefaultLanguage;
             config.ThemeMode = ThemeMode;
+            config.PrismPair = PrismPair;
+            config.FollowLight = FollowLight;
+            config.Shadows = ShadowDraft;
+            config.ReduceMotion = ReduceMotion;
+            config.StreamTranslations = StreamTranslations;
+            config.ShowMountains = ShowMountains;
+            config.GlassOpacity = GlassOpacity;
+            config.ReadingSize = ReadingSize;
             config.AppLanguage = LocalizationService.Normalize(AppLanguage);
             config.Providers = providerConfigs;
             config.SelectedModel = providerConfigs.First(provider => provider.Name.Equals(SelectedProvider, StringComparison.OrdinalIgnoreCase)).Model;
@@ -359,7 +405,7 @@ namespace TranSnowCasement.ViewModels
             }
 
             LocalizationService.Apply(config.AppLanguage);
-            ThemeService.Apply(config.ThemeMode);
+            ThemeService.ApplyPrism(config);
             if (result == ConfigSaveResult.SavedWithCacheWarning)
             {
                 MessageBox.Show(message, "TranSnow Casement", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -636,6 +682,7 @@ namespace TranSnowCasement.ViewModels
             if (IsStorageBusy) return;
             var picker = new SaveFileDialog
             {
+                InitialDirectory = Path.GetDirectoryName(StoragePath),
                 Filter = "SQLite (*.sqlite3)|*.sqlite3",
                 FileName = $"history-{DateTime.Now:yyyyMMdd-HHmmss}.sqlite3",
                 DefaultExt = ".sqlite3",
@@ -653,7 +700,7 @@ namespace TranSnowCasement.ViewModels
         private async Task RestoreStorageAsync()
         {
             if (IsStorageBusy) return;
-            var picker = new OpenFileDialog { Filter = "SQLite (*.sqlite3;*.db)|*.sqlite3;*.db" };
+            var picker = new OpenFileDialog { InitialDirectory = Path.GetDirectoryName(StoragePath), Filter = "SQLite (*.sqlite3;*.db)|*.sqlite3;*.db" };
             if (picker.ShowDialog() != true) return;
             if (MessageBox.Show(LocalizationService.Get("StorageRestoreConfirm"), "TranSnow Casement",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;

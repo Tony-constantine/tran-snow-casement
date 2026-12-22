@@ -5,8 +5,11 @@ namespace TranSnowCasement.Services
         private static readonly string[] ReasoningTags = { "think", "analysis", "reasoning" };
         private static readonly string[] EndTokens = { "<|im_end|>", "<|endoftext|>", "<|eot_id|>" };
 
-        public static string Clean(string? output, string sourceText)
+        public static string Clean(string? output, string sourceText) => Clean(output, sourceText, out _);
+
+        internal static string Clean(string? output, string sourceText, out bool passedReasoning)
         {
+            passedReasoning = false;
             var text = output ?? string.Empty;
             sourceText ??= string.Empty;
             bool removed;
@@ -33,9 +36,14 @@ namespace TranSnowCasement.Services
                     if (sourceText.Contains(open, StringComparison.OrdinalIgnoreCase)
                         || sourceText.Contains(close, StringComparison.OrdinalIgnoreCase)) continue;
 
-                    if (text.AsSpan(start).StartsWith(close, StringComparison.OrdinalIgnoreCase))
+                    // Some chat templates consume the opening tag before generation.
+                    // The first unmatched closer ends the entire preamble, even across paragraphs.
+                    var firstClose = text.IndexOf(close, start, StringComparison.OrdinalIgnoreCase);
+                    if (firstClose >= 0 && !text.AsSpan(start, firstClose - start).Contains(open, StringComparison.OrdinalIgnoreCase)
+                        && !IsQuotedMarker(text, firstClose, close.Length))
                     {
-                        text = RemoveLeadingBlankLines(text[(start + close.Length)..]);
+                        passedReasoning = true;
+                        text = RemoveLeadingBlankLines(text[(firstClose + close.Length)..]);
                         removed = true;
                         break;
                     }
@@ -59,6 +67,7 @@ namespace TranSnowCasement.Services
                             position = closing + close.Length;
                         }
                     }
+                    passedReasoning = true;
                     text = RemoveLeadingBlankLines(text[position..]);
                     removed = true;
                     break;
@@ -83,6 +92,15 @@ namespace TranSnowCasement.Services
                 }
             } while (removed);
             return text;
+        }
+
+        private static bool IsQuotedMarker(string text, int index, int length)
+        {
+            if (index == 0 || index + length >= text.Length) return false;
+            var before = text[index - 1];
+            var after = text[index + length];
+            return (before == after && before is '\x60' or '"' or '\'') ||
+                (before, after) is ('“', '”') or ('‘', '’');
         }
 
         private static string RemoveLeadingBlankLines(string text)

@@ -29,6 +29,7 @@ namespace TranSnowCasement.Services
             try
             {
                 var systemPrompt = "You are a professional translator. Output only the translation in the requested target language. "
+                    + "For a single word or short term, return one concise equivalent without alternatives. "
                     + "Do not output explanations, reasoning, analysis, notes, a preface, or added headings. "
                     + "Do not add think/analysis tags, other wrapper tags, or code fences. "
                     + "Preserve the source's meaning and existing formatting, line breaks, Markdown, HTML/XML tags, code, and mathematical expressions. "
@@ -38,6 +39,7 @@ namespace TranSnowCasement.Services
 
                 var payload = new
                 {
+                    stream = request.Preview != null,
                     model = request.Model,
                     messages = new[]
                     {
@@ -47,19 +49,24 @@ namespace TranSnowCasement.Services
                     temperature = 0.3
                 };
 
-                var response = await _httpClient.PostAsJsonAsync(_chatCompletionsPath, payload);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(request.Cancellation);
+                timeout.CancelAfter(_httpClient.Timeout);
+                using var response = await TranslationStream.PostAsync(_httpClient, _chatCompletionsPath, payload, timeout.Token);
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    var errorContent = await response.Content.ReadAsStringAsync();
+                    var errorContent = await response.Content.ReadAsStringAsync(timeout.Token);
                     return new TranslationResult { Error = $"API Error ({response.StatusCode}): {errorContent}" };
                 }
 
-                var jsonResponse = await response.Content.ReadFromJsonAsync<OpenAiResponse>();
-                var content = jsonResponse?.Choices is { Length: > 0 } choices
-                    ? choices[0]?.Message?.Content
-                    : null;
-
+                string? content;
+                if (response.Content.Headers.ContentType?.MediaType == "text/event-stream")
+                    content = await TranslationStream.ReadAsync(response.Content, false, request, timeout.Token);
+                else
+                {
+                    var json = await response.Content.ReadFromJsonAsync<OpenAiResponse>(cancellationToken: timeout.Token);
+                    content = json?.Choices is { Length: > 0 } choices ? choices[0]?.Message?.Content : null;
+                }
                 var translatedText = TranslationOutputCleaner.Clean(content, request.SourceText);
                 if (string.IsNullOrWhiteSpace(translatedText))
                 {

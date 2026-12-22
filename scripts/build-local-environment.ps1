@@ -1,4 +1,4 @@
-param([string]$BuildDirectory = (Join-Path $PSScriptRoot '..\构建临时文件'))
+﻿param([string]$BuildDirectory = (Join-Path $PSScriptRoot '..\artifacts\.work'))
 
 $buildRoot = [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($BuildDirectory)).FullName
 $env:TEMP = [IO.Directory]::CreateDirectory((Join-Path $buildRoot '临时')).FullName
