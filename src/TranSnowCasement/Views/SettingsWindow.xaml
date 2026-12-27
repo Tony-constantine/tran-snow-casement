@@ -359,7 +359,7 @@
                                     Command="{Binding AddProviderCommand}" Style="{StaticResource SettingsButtonStyle}"/>
                             <TextBlock Text="{DynamicResource DragHint}" Foreground="{DynamicResource AppMutedTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </DockPanel>
-                        <ListBox x:Name="ProviderNavigation" ItemsSource="{Binding TranslationProviders}"
+                        <ListBox x:Name="ProviderNavigation" PreviewKeyDown="ProviderNavigation_KeyDown" ToolTip="{DynamicResource SettingsProviderDrag}" ItemsSource="{Binding TranslationProviders}"
                                  SelectionChanged="ProviderNavigation_OnSelectionChanged" SelectedIndex="0"
                                  Background="Transparent" BorderThickness="0" MaxHeight="108"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"

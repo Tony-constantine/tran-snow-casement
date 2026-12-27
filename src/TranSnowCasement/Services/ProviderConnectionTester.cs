@@ -1,7 +1,6 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TranSnowCasement.Models;
@@ -37,24 +36,13 @@ namespace TranSnowCasement.Services
             httpClient ??= new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
             try
             {
-                using var request = new HttpRequestMessage(HttpMethod.Post, BuildEndpoint(baseUri, isOllama));
-                if (isOllama)
-                {
-                    request.Content = JsonContent.Create(new { model, prompt = "Reply with OK only.", stream = false });
-                }
-                else
-                {
-                    if (!string.IsNullOrWhiteSpace(provider.ApiKey))
+                const string prompt = "Reply with OK only.";
+                using var request = isOllama
+                    ? new HttpRequestMessage(HttpMethod.Post, BuildOllamaEndpoint(baseUri))
                     {
-                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.ApiKey.Trim());
+                        Content = JsonContent.Create(new { model, prompt, stream = false })
                     }
-                    request.Content = JsonContent.Create(new
-                    {
-                        model,
-                        messages = new[] { new { role = "user", content = "Reply with OK only." } },
-                        stream = false
-                    });
-                }
+                    : OpenAiChatRequest.Create(baseUri, provider.ApiKey, model, prompt, stream: false);
 
                 using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
@@ -93,7 +81,7 @@ namespace TranSnowCasement.Services
                 }
 
                 timeout.Token.ThrowIfCancellationRequested();
-                return string.IsNullOrWhiteSpace(TranslationOutputCleaner.Clean(content, "Reply with OK only."))
+                return string.IsNullOrWhiteSpace(TranslationOutputCleaner.Clean(content, prompt))
                     ? Failed("ProviderTestInvalidResponse")
                     : new(true, LocalizationService.Get("ProviderTestSucceeded"));
             }
@@ -129,23 +117,15 @@ namespace TranSnowCasement.Services
 
         private static ProviderConnectionTestResult Failed(string key) => new(false, LocalizationService.Get(key));
 
-        private static Uri BuildEndpoint(Uri baseUri, bool isOllama)
+        private static Uri BuildOllamaEndpoint(Uri baseUri)
         {
             var endpoint = new UriBuilder(baseUri);
             var path = endpoint.Path.TrimEnd('/');
-            if (isOllama)
+            if (!path.EndsWith("/api/generate", StringComparison.OrdinalIgnoreCase))
             {
-                if (!path.EndsWith("/api/generate", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)) path = path[..^3];
-                    if (path.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) path = path[..^4];
-                    path += "/api/generate";
-                }
-            }
-            else if (!path.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
-            {
-                path += path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-                    ? "/chat/completions" : "/v1/chat/completions";
+                if (path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)) path = path[..^3];
+                if (path.EndsWith("/api", StringComparison.OrdinalIgnoreCase)) path = path[..^4];
+                path += "/api/generate";
             }
             endpoint.Path = path;
             endpoint.Fragment = string.Empty;

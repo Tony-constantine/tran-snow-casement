@@ -152,7 +152,22 @@ namespace TranSnowCasement.Views
             }
         }
 
-        internal void SelectAppearance() => SettingsTabs.SelectedIndex = 4;
+        internal void SelectSection(int index) => SettingsTabs.SelectedIndex = index;
+
+        private void ProviderNavigation_KeyDown(object sender, KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (Keyboard.Modifiers != ModifierKeys.Alt || key is not (Key.Left or Key.Right)
+                || ProviderNavigation.SelectedItem is not ProviderSettingsItem item || _viewModel == null) return;
+            e.Handled = true;
+            var to = ProviderNavigation.SelectedIndex + (key == Key.Left ? -1 : 1);
+            if (to < 0 || to >= ProviderNavigation.Items.Count) return;
+            _viewModel.MoveProvider(item, to);
+            ProviderNavigation.SelectedItem = item;
+            ProviderNavigation.ScrollIntoView(item);
+            ProviderNavigation.UpdateLayout();
+            (ProviderNavigation.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem)?.Focus();
+        }
 
         private void ChoosePrism(object sender, RoutedEventArgs args)
         {

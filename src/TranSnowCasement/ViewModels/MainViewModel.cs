@@ -317,6 +317,26 @@ namespace TranSnowCasement.ViewModels
             PersistCurrentSelection();
         }
 
+        private string? _translatedSource;
+        public bool CanCompare => !IsLoading && !string.IsNullOrWhiteSpace(OutputText)
+            && !string.IsNullOrWhiteSpace(InputText) && InputText == _translatedSource;
+
+        internal void SetCompletedPair(string source, string translation)
+        {
+            _translatedSource = source;
+            OutputText = translation;
+            OnPropertyChanged(nameof(CanCompare));
+        }
+
+        partial void OnInputTextChanged(string value) => OnPropertyChanged(nameof(CanCompare));
+        partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(CanCompare));
+        partial void OnOutputTextChanged(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.StartsWith("Error:", StringComparison.Ordinal))
+                _translatedSource = null;
+            OnPropertyChanged(nameof(CanCompare));
+        }
+
         partial void OnSelectedHistoryItemChanged(HistoryItem? value)
         {
             if (value == null) return;
@@ -324,7 +344,12 @@ namespace TranSnowCasement.ViewModels
             // Reading history is independent of the providers/models still configured.
             InputText = value.SourceText;
             var translated = TranslationOutputCleaner.Clean(value.TranslatedText, value.SourceText);
-            OutputText = string.IsNullOrWhiteSpace(translated) ? "此记录未包含有效译文。" : translated;
+            if (string.IsNullOrWhiteSpace(translated))
+            {
+                _translatedSource = null;
+                OutputText = "此记录未包含有效译文。";
+            }
+            else SetCompletedPair(InputText, translated);
         }
 
         partial void OnActiveLayoutPresetChanged(LayoutPreset? value)
@@ -476,7 +501,7 @@ namespace TranSnowCasement.ViewModels
                     cached = TranslationOutputCleaner.Clean(cached, source);
                     if (!string.IsNullOrWhiteSpace(cached) && databaseVersion == _configService.StorageRevision)
                     {
-                        OutputText = cached;
+                        SetCompletedPair(source, cached);
                         return;
                     }
                 }
@@ -497,7 +522,7 @@ namespace TranSnowCasement.ViewModels
                     return;
                 }
 
-                OutputText = result.TranslatedText ?? string.Empty;
+                SetCompletedPair(source, result.TranslatedText ?? string.Empty);
                 if (databaseAvailable && IsDatabaseAvailable && databaseVersion == _configService.StorageRevision)
                 {
                     await AddHistoryEntryAsync(source, OutputText, target, model, provider, databaseVersion);
@@ -860,7 +885,9 @@ namespace TranSnowCasement.ViewModels
         [RelayCommand]
         private void OpenSettings() => ShowPreferences(false);
 
-        public void ShowPreferences(bool appearance)
+        public void ShowPreferences(bool appearance) => ShowSettingsSection(appearance ? 4 : 0);
+
+        internal void ShowSettingsSection(int index)
         {
             var revision = _configService.StorageRevision;
             var settingsWindow = new Views.SettingsWindow(_configService);
@@ -868,7 +895,7 @@ namespace TranSnowCasement.ViewModels
             {
                 settingsWindow.Owner = owner;
             }
-            if (appearance) settingsWindow.SelectAppearance();
+            settingsWindow.SelectSection(index);
             var saved = settingsWindow.ShowDialog() == true;
             if (saved || revision != _configService.StorageRevision)
             {

@@ -185,6 +185,24 @@
             <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
         </Style>
 
+        <!-- Use the editor's text layout so the first glyph stays on the caret line at every size. -->
+        <Style x:Key="PanelHintStyle" TargetType="TextBox" BasedOn="{StaticResource PanelTextBoxStyle}">
+            <Setter Property="Padding" Value="{Binding Padding}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+            <Setter Property="Opacity" Value=".78"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text.Length}" Value="0">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="WorkspaceCardStyle" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource AppCardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AppStrokeBrush}"/>
@@ -197,6 +215,9 @@
             </Style.Triggers>
         </Style>
 
+        <ControlTemplate x:Key="ElasticTemplate" TargetType="GridSplitter">
+            <Border Background="Transparent"/>
+        </ControlTemplate>
         <Style x:Key="WorkspaceSplitterStyle" TargetType="GridSplitter">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
@@ -481,9 +502,8 @@
                     </Button>
                 </StackPanel>
                 <Popup x:Name="LayoutPopup" HorizontalOffset="-14"
-                       PlacementTarget="{Binding ElementName=LayoutButton}"
+                       PlacementTarget="{Binding ElementName=LayoutRail}"
                        Placement="Bottom"
-                       IsOpen="{Binding IsChecked, ElementName=LayoutButton}"
                        AllowsTransparency="True"
                        StaysOpen="False"
                        PopupAnimation="Fade">
@@ -499,8 +519,6 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Style="{StaticResource PreviewButtonStyle}"
-                                                Command="{Binding DataContext.ApplyLayoutCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}"
                                                 Click="LayoutPreset_Click">
                                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LayoutPresetTemplate}"/>
                                         </Button>
@@ -530,7 +548,7 @@
             <Border Grid.Row="1" Background="{DynamicResource AppSurfaceBrush}" CornerRadius="18" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*" MinWidth="386"/>
                     <ColumnDefinition x:Name="SplitterColumn" Width="6"/>
                     <ColumnDefinition x:Name="HistoryColumn" Width="324" MinWidth="0"/>
                 </Grid.ColumnDefinitions>
@@ -544,23 +562,83 @@
                         <Button DockPanel.Dock="Right" Foreground="{DynamicResource AppAccentBrush}" Style="{StaticResource ChromeButtonStyle}" Command="{Binding ToggleHistoryCommand}" ToolTip="{DynamicResource TooltipHistory}">
                             <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.PanelRightClose}" Width="17" Height="17" Margin="0,0,7,0" x:Name="HistoryIcon"/><TextBlock x:Name="HistoryTitle" Text="{DynamicResource MainHistory}"/></StackPanel>
                         </Button>
-                        <TextBlock x:Name="WorkspaceTitle" Text="{DynamicResource Workspace}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,19,0"/>
-                        <Border CornerRadius="12" Background="{DynamicResource AppSoftCardBrush}" Padding="3">
+                        <Button DockPanel.Dock="Right" x:Name="CompareButton" IsEnabled="{Binding CanCompare}" Click="Compare_Click" Style="{StaticResource Segment}" Height="35" Margin="0,0,10,0" ToolTip="{DynamicResource PairHint}" AutomationProperties.Name="{Binding Text, ElementName=CompareLabel}">
                             <StackPanel Orientation="Horizontal">
-                                <Button x:Name="DualButton" Tag="compare-horizontal-history" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource Dual}">
-                                    <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Columns2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource Dual}"/></StackPanel>
-                                </Button>
-                                <Button x:Name="StackedButton" Tag="classic-vertical-history" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource Stacked}">
-                                    <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Rows2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource Stacked}"/></StackPanel>
-                                </Button>
-                                <Button x:Name="FocusModeButton" Tag="input-focused" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource FocusMode}">
-                                    <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ScanLine}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource FocusMode}"/></StackPanel>
-                                </Button>
+                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.BookOpen}" Width="17" Height="17" x:Name="CompareIcon"/>
+                                <TextBlock x:Name="CompareLabel" Text="{DynamicResource PairRead}" Margin="7,0,0,0"/>
                             </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="WorkspaceTitle" Text="{DynamicResource Workspace}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,19,0"/>
+                        <Border x:Name="LayoutRail" CornerRadius="13" Background="{DynamicResource AppSoftCardBrush}" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1" Padding="3" VerticalAlignment="Center">
+                            <Grid>
+                                <controls:DepthBorder x:Name="TabLens" HorizontalAlignment="Left" Background="{DynamicResource AppCardBrush}" Level="Low" CornerRadius="10" IsHitTestVisible="False" Height="30">
+                                    <controls:DepthBorder.RenderTransform><TranslateTransform x:Name="TabShift"/></controls:DepthBorder.RenderTransform>
+                                </controls:DepthBorder>
+                                <StackPanel Orientation="Horizontal" PreviewKeyDown="Rail_KeyDown" SizeChanged="Rail_SizeChanged">
+                                    <Button x:Name="DualButton" Tag="compare-horizontal-history" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource Dual}">
+                                        <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Columns2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource Dual}"/></StackPanel>
+                                    </Button>
+                                    <Button x:Name="StackedButton" Tag="classic-vertical-history" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource Stacked}">
+                                        <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Rows2}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource Stacked}"/></StackPanel>
+                                    </Button>
+                                    <Button x:Name="FocusModeButton" Tag="input-focused" Click="QuickLayout" Style="{StaticResource Segment}" ToolTip="{DynamicResource FocusMode}">
+                                        <StackPanel Orientation="Horizontal"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ScanLine}" Width="17" Height="17" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource FocusMode}"/></StackPanel>
+                                    </Button>
+                                    <Button x:Name="LayoutButton" Style="{StaticResource Segment}" Click="OpenQuickTools" ToolTip="{DynamicResource QuickTools}" AutomationProperties.Name="{DynamicResource QuickTools}" Foreground="{DynamicResource AppAccentBrush}" Background="{DynamicResource AppTintBrush}" Width="31" Padding="0" Margin="5,1,1,1">
+                                        <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Plus}" Width="18" Height="18" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
                         </Border>
-                        <ToggleButton x:Name="LayoutButton" AutomationProperties.Name="{DynamicResource TooltipLayout}"  Margin="10,0,0,0" Background="Transparent" BorderThickness="0" Style="{StaticResource IconToggleButtonStyle}" ToolTip="{DynamicResource TooltipLayout}">
-                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.SlidersHorizontal}" Width="17" Height="17" />
-                        </ToggleButton>
+                        <Popup x:Name="QuickPopup" StaysOpen="False" AllowsTransparency="True" PlacementTarget="{Binding ElementName=LayoutRail}" Placement="Relative" HorizontalOffset="-15" VerticalOffset="-12" Opened="QuickPopup_Opened">
+                            <controls:DepthBorder x:Name="QuickSheet" Margin="15,12,15,24" Level="Floating" CornerRadius="20" Background="{DynamicResource AppPopupBrush}" BorderBrush="{DynamicResource AppWindowStrokeBrush}" BorderThickness="1" Padding="6,3,6,7" PreviewKeyDown="QuickSheet_KeyDown" RenderTransformOrigin=".5,0">
+                                <controls:DepthBorder.RenderTransform><ScaleTransform/></controls:DepthBorder.RenderTransform>
+                                <StackPanel KeyboardNavigation.TabNavigation="Cycle">
+                                    <DockPanel Margin="11,0,0,0">
+                                        <Button x:Name="CloseSheet" Click="CloseQuickTools" Style="{StaticResource Tool}" ToolTip="{DynamicResource TooltipClose}" AutomationProperties.Name="{DynamicResource TooltipClose}" DockPanel.Dock="Right"><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.X}" Width="17" Height="17" /></Button>
+                                        <TextBlock Text="{DynamicResource QuickTools}" Foreground="{DynamicResource AppTextBrush}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <UniformGrid x:Name="QuickActions" Columns="3">
+                                        <Button Tag="Layouts" Click="QuickAction_Click" Style="{StaticResource Segment}" Height="57" Padding="2,0" AutomationProperties.Name="{DynamicResource TooltipLayout}">
+                                            <StackPanel>
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.LayoutTemplate}" Width="20" Height="20" Foreground="{DynamicResource AppAccentBrush}"/>
+                                                <TextBlock Text="{DynamicResource TooltipLayout}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Tag="1" Click="QuickAction_Click" Style="{StaticResource Segment}" Height="57" Padding="2,0" AutomationProperties.Name="{DynamicResource SettingsProviders}">
+                                            <StackPanel>
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Cloud}" Width="20" Height="20" Foreground="{DynamicResource AppAccentBrush}"/>
+                                                <TextBlock Text="{DynamicResource SettingsProviders}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Tag="4" Click="QuickAction_Click" Style="{StaticResource Segment}" Height="57" Padding="2,0" AutomationProperties.Name="{DynamicResource Prism}">
+                                            <StackPanel>
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Triangle}" Width="20" Height="20" Foreground="{DynamicResource AppAccentBrush}"/>
+                                                <TextBlock Text="{DynamicResource Prism}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Tag="3" Click="QuickAction_Click" Style="{StaticResource Segment}" Height="57" Padding="2,0" AutomationProperties.Name="{DynamicResource SettingsHotkeys}">
+                                            <StackPanel>
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Keyboard}" Width="20" Height="20" Foreground="{DynamicResource AppAccentBrush}"/>
+                                                <TextBlock Text="{DynamicResource SettingsHotkeys}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Tag="2" Click="QuickAction_Click" Style="{StaticResource Segment}" Height="57" Padding="2,0" AutomationProperties.Name="{DynamicResource SettingsDatabase}">
+                                            <StackPanel>
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Database}" Width="20" Height="20" Foreground="{DynamicResource AppAccentBrush}"/>
+                                                <TextBlock Text="{DynamicResource SettingsDatabase}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Tag="0" Click="QuickAction_Click" Style="{StaticResource Segment}" Height="57" Padding="2,0" AutomationProperties.Name="{DynamicResource SettingsTitle}">
+                                            <StackPanel>
+                                                <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Settings}" Width="20" Height="20" Foreground="{DynamicResource AppAccentBrush}"/>
+                                                <TextBlock Text="{DynamicResource SettingsTitle}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </UniformGrid>
+                                </StackPanel>
+                            </controls:DepthBorder>
+                        </Popup>
                     </DockPanel>
                 <Grid Grid.Row="1" x:Name="WorkspaceGrid">
                     <Grid.RowDefinitions>
@@ -578,24 +656,20 @@
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <controls:RidgeArt Grid.RowSpan="3" x:Name="InputRidge" VerticalAlignment="Bottom" Height="110" Opacity="{DynamicResource AppArtOpacity}" Peak="{DynamicResource AppPeakBrush}" Deep="{DynamicResource AppDeepBrush}" IsHitTestVisible="False"/>
+                            <controls:PanelLight Grid.RowSpan="3" IsHitTestVisible="False" Margin="1"/>
                             <Border x:Name="InputHeading" BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="0,0,0,1" Height="49" Padding="14,0">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource AppTextBrush}">
                                         <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.AlignLeft}" Width="18" Height="18" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource MainInput}" FontSize="14" FontWeight="SemiBold"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="AutoLabel" Text="{DynamicResource AutoDetect}" Foreground="{DynamicResource AppMutedTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <Border x:Name="AutoLabel" CornerRadius="9" Padding="10,5" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource AppSoftCardBrush}">
+                                        <TextBlock Text="{DynamicResource AutoDetect}" Foreground="{DynamicResource AppMutedTextBrush}"/>
+                                    </Border>
                                 </Grid>
                             </Border>
+                            <TextBox x:Name="InputHintBox" Grid.Row="1" Text="{DynamicResource InputHint}"
+                                     DataContext="{Binding ElementName=InputTextBox}" Style="{StaticResource PanelHintStyle}"/>
                             <TextBox x:Name="InputTextBox" Grid.Row="1" Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="False" AutomationProperties.Name="{DynamicResource MainInput}" Style="{StaticResource PanelTextBoxStyle}"/>
-                            <TextBlock Grid.Row="1" Text="{DynamicResource InputHint}" Margin="20,15,12,0" FontSize="{DynamicResource ReadingSize}"
-                                       IsHitTestVisible="False" Foreground="{DynamicResource AppMutedTextBrush}" Opacity=".78" TextTrimming="CharacterEllipsis" VerticalAlignment="Top">
-                                <TextBlock.Style><Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=InputTextBox}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger></Style.Triggers>
-                                </Style></TextBlock.Style>
-                            </TextBlock>
                             <DockPanel x:Name="InputTools" Grid.Row="2" Margin="9,0,9,5" LastChildFill="False">
                                 <Button DockPanel.Dock="Right" x:Name="EraseInput" Style="{StaticResource Tool}" ToolTip="{DynamicResource MainClear}" AutomationProperties.Name="{DynamicResource MainClear}" Command="{Binding ClearCommand}">
                                     <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Eraser}" Width="17" Height="17" />
@@ -611,42 +685,56 @@
                         </Grid>
                     </controls:DepthBorder>
 
-                    <GridSplitter x:Name="InputOutputSplitter"
+                    <controls:ElasticSplitter x:Name="InputOutputSplitter" ToolTip="{DynamicResource SplitHint}" AutomationProperties.Name="{DynamicResource SplitHint}"
+                                  PreviewKeyDown="Split_KeyDown" MouseDoubleClick="Split_Reset" DragDelta="Split_DragDelta" DragStarted="Split_Started" ResizeBehavior="PreviousAndNext"
                                   Grid.Row="1" Grid.Column="0"
                                   Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                  ResizeDirection="Rows" Style="{StaticResource WorkspaceSplitterStyle}" ShowsPreview="False"
+                                  ResizeDirection="Rows" Background="Transparent" ShowsPreview="False" Template="{StaticResource ElasticTemplate}"
                                   DragCompleted="InputOutputSplitter_DragCompleted"/>
 
                     <controls:DepthBorder Level="Panel" x:Name="OutputCard" Grid.Row="2" Style="{StaticResource ResultCard}">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <controls:RidgeArt Grid.RowSpan="3" x:Name="OutputRidge" VerticalAlignment="Bottom" Height="110" Opacity="{DynamicResource AppArtOpacity}" Peak="{DynamicResource AppPeakBrush}" Deep="{DynamicResource AppDeepBrush}" IsHitTestVisible="False"/>
+                            <controls:PanelLight Grid.RowSpan="3" IsHitTestVisible="False" Margin="1"/>
                             <Border x:Name="OutputHeading" BorderBrush="{DynamicResource AppStrokeBrush}" BorderThickness="0,0,0,1" Height="49" Padding="14,0">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource AppAccentBrush}">
                                         <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Languages}" Width="18" Height="18" Margin="0,0,7,0"/><TextBlock Text="{DynamicResource MainResult}" FontSize="14" FontWeight="SemiBold"/>
                                     </StackPanel>
-                                    <ComboBox x:Name="TargetLanguage" SelectedValue="{Binding SelectedTargetLanguage}" SelectedValuePath="Tag" Width="106" Foreground="{DynamicResource AppAccentBrush}" Background="Transparent" HorizontalAlignment="Right" Style="{StaticResource SelectComboBoxStyle}" Height="31" BorderThickness="0" AutomationProperties.Name="{DynamicResource SettingsDefaultTargetLanguage}">
+                                    <ComboBox x:Name="TargetLanguage" SelectedValue="{Binding SelectedTargetLanguage}" SelectedValuePath="Tag" Width="106" Foreground="{DynamicResource AppAccentBrush}" Background="{DynamicResource AppAccentSoftBrush}" HorizontalAlignment="Right" Style="{StaticResource SelectComboBoxStyle}" Height="31" BorderThickness="0" AutomationProperties.Name="{DynamicResource SettingsDefaultTargetLanguage}">
                                     <ComboBoxItem Tag="Chinese" Content="简体中文"/><ComboBoxItem Tag="English" Content="English"/><ComboBoxItem Tag="Japanese" Content="日本語"/><ComboBoxItem Tag="Korean" Content="한국어"/><ComboBoxItem Tag="French" Content="Français"/><ComboBoxItem Tag="German" Content="Deutsch"/><ComboBoxItem Tag="Spanish" Content="Español"/><ComboBoxItem Tag="Russian" Content="Русский"/>
                                 </ComboBox>
                                 </Grid>
                             </Border>
+                            <TextBox x:Name="OutputHintBox" Grid.Row="1" Text="{DynamicResource ResultHint}"
+                                     DataContext="{Binding ElementName=OutputTextBox}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource PanelHintStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DataContext.IsLoading}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
                             <TextBox x:Name="OutputTextBox" Grid.Row="1" Text="{Binding OutputText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="True" AutomationProperties.Name="{DynamicResource MainResult}" Style="{StaticResource PanelTextBoxStyle}"/>
-                            <TextBlock Grid.Row="1" Text="{DynamicResource ResultHint}" Margin="20,15,12,0" FontSize="{DynamicResource ReadingSize}"
-                                       IsHitTestVisible="False" Foreground="{DynamicResource AppMutedTextBrush}" Opacity=".78" TextTrimming="CharacterEllipsis" VerticalAlignment="Top">
-                                <TextBlock.Style><Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=OutputTextBox}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger></Style.Triggers>
-                                </Style></TextBlock.Style>
-                            </TextBlock>
+                            <Viewbox x:Name="WaitLayer" Grid.Row="1" Visibility="Collapsed" StretchDirection="DownOnly" IsHitTestVisible="False" Margin="0,4">
+                                <StackPanel>
+                                    <controls:GenerationDots x:Name="WaitDots"/>
+                                    <TextBlock Text="{DynamicResource WaitingText}" Foreground="{DynamicResource AppMutedTextBrush}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Viewbox>
                             <DockPanel x:Name="OutputTools" Grid.Row="2" Margin="9,0,9,5" LastChildFill="False">
 
                                 <Button Style="{StaticResource Tool}" ToolTip="{DynamicResource Listen}" AutomationProperties.Name="{DynamicResource Listen}" x:Name="ReadOutput" Click="Speak_Click" Tag="Output">
                                     <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Volume2}" Width="17" Height="17" />
                                 </Button>
-                                <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Width="Auto" Foreground="{DynamicResource AppAccentBrush}" Padding="6,0" ToolTip="{DynamicResource MainCopyResult}" AutomationProperties.Name="{DynamicResource MainCopyResult}" x:Name="CopyOutput" Command="{Binding CopyResultCommand}">
+                                <Button x:Name="TextSizeButton" Click="TextSize_Click" Style="{StaticResource Tool}" ToolTip="{DynamicResource Font}" AutomationProperties.Name="{DynamicResource Font}">
+                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Type}" Width="17" Height="17"/>
+                                </Button>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Tool}" Width="Auto" Foreground="{DynamicResource AppAccentBrush}" Padding="9,0" Background="{DynamicResource AppTintBrush}" ToolTip="{DynamicResource MainCopyResult}" AutomationProperties.Name="{DynamicResource MainCopyResult}" x:Name="CopyOutput" Command="{Binding CopyResultCommand}">
                                     <StackPanel Orientation="Horizontal" TextElement.Foreground="{DynamicResource AppAccentBrush}">
                                         <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Copy}" Width="17" Height="17" Foreground="{DynamicResource AppAccentBrush}"/>
                                         <TextBlock x:Name="CopyLabel" Text="{DynamicResource MainCopyResult}" FontFamily="Segoe UI, Microsoft YaHei UI" Margin="6,0,0,0" FontSize="13"/>
@@ -663,7 +751,78 @@
 
                         <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ArrowUpDown}" Width="17" Height="17" x:Name="SwapIcon"/>
                     </Button>
+                    <Border x:Name="RatioBadge" Grid.RowSpan="3" Grid.ColumnSpan="3" Panel.ZIndex="10" Visibility="Collapsed" Background="{DynamicResource AppTextBrush}" CornerRadius="10" Padding="11,5" VerticalAlignment="Top" HorizontalAlignment="Left" IsHitTestVisible="False">
+                        <TextBlock x:Name="RatioText" Foreground="{DynamicResource AppCardBrush}" FontSize="12"/>
+                    </Border>
                 </Grid>
+                <controls:DepthBorder Grid.Row="1" x:Name="Reader" BorderBrush="{DynamicResource AppStrokeBrush}" Visibility="Collapsed" Level="Panel" Style="{StaticResource WorkspaceCardStyle}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource AppStrokeBrush}" Height="52" Padding="16,0">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="PrevPair" Click="StepPair" Style="{StaticResource Tool}" ToolTip="{DynamicResource PairPrev}" AutomationProperties.Name="{DynamicResource PairPrev}" ><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ChevronUp}" Width="17" Height="17" /></Button>
+                                    <TextBlock x:Name="PairCount" Margin="6,0" VerticalAlignment="Center"/>
+                                    <Button x:Name="NextPair" Click="StepPair" Style="{StaticResource Tool}" ToolTip="{DynamicResource PairNext}" AutomationProperties.Name="{DynamicResource PairNext}" ><Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.ChevronDown}" Width="17" Height="17" /></Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.BookOpen}" Width="18" Height="18" />
+                                    <TextBlock Text="{DynamicResource MainInput}" Margin="9,0" FontWeight="SemiBold"/>
+                                    <TextBlock Text="→"/>
+                                    <TextBlock Text="{DynamicResource MainResult}" Foreground="{DynamicResource AppAccentBrush}" Margin="9,0" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <ListBox x:Name="PairList" Margin="10" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="PairSelectionChanged" AutomationProperties.Name="{DynamicResource PairRead}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent" CornerRadius="13" BorderThickness="1" Margin="2,3" Padding="12,14">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource AppSoftCardBrush}"/></Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource AppSoftCardBrush}"/>
+                                                        <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AppResultStrokeBrush}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,2,15,0" CornerRadius="7" Padding="6">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource AppMutedTextBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/>
+                                                            <Setter Property="TextElement.Foreground" Value="{DynamicResource AppCardBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Label}" FontSize="12"/>
+                                        </Border>
+                                        <Button DockPanel.Dock="Right" Click="CopyPair" Style="{StaticResource Tool}" VerticalAlignment="Top" Margin="10,0,0,0" ToolTip="{DynamicResource PairCopy}" AutomationProperties.Name="{DynamicResource PairCopy}" Foreground="{DynamicResource AppAccentBrush}">
+                                            <Control Style="{StaticResource Casement.Icon}" Tag="{StaticResource Casement.Copy}" Width="17" Height="17" />
+                                        </Button>
+                                        <StackPanel TextElement.FontSize="{DynamicResource ReadingSize}" TextBlock.LineHeight="{DynamicResource ReadingLine}">
+                                            <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Foreground="{DynamicResource AppMutedTextBrush}"/>
+                                            <TextBlock Text="{Binding Translation}" TextWrapping="Wrap" Foreground="{DynamicResource AppTextBrush}" Margin="0,9,0,0" FontWeight="Medium"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </controls:DepthBorder>
                 <Grid Grid.Row="2">
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel x:Name="StatusGroup" Orientation="Horizontal">
@@ -671,11 +830,6 @@
                             <TextBlock x:Name="LayoutIndicator" VerticalAlignment="Center" FontSize="13" Text="{DynamicResource Ready}"/>
                             <TextBlock x:Name="ElapsedLabel" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="12" Foreground="{DynamicResource AppMutedTextBrush}"/>
                         </StackPanel>
-                        <ProgressBar Height="3" Width="120" HorizontalAlignment="Left" IsIndeterminate="{Binding IsLoading}" Margin="0,4,0,0" Foreground="{DynamicResource AppAccentBrush}">
-                            <ProgressBar.Style><Style TargetType="ProgressBar"><Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers><DataTrigger Binding="{Binding IsLoading}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                            </Style></ProgressBar.Style>
-                        </ProgressBar>
                     </StackPanel>
                     <StackPanel x:Name="FooterActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button x:Name="ClearAction" AutomationProperties.Name="{DynamicResource MainClear}" Command="{Binding ClearCommand}" Style="{StaticResource ChromeButtonStyle}" MinWidth="90" Height="42">
@@ -1092,7 +1246,7 @@
 
             </Border>
             <DockPanel Grid.Row="2" Margin="9,0" LastChildFill="False" VerticalAlignment="Center" TextElement.FontSize="12">
-                <TextBlock DockPanel.Dock="Right" Text="TranSnow Casement   ·   v1.0.2" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}"/>
+                <TextBlock DockPanel.Dock="Right" Text="TranSnow Casement   ·   v1.0.4" VerticalAlignment="Center" Foreground="{DynamicResource AppMutedTextBrush}"/>
                 <Ellipse Width="7" Height="7" Margin="0,0,7,0">
                     <Ellipse.Style><Style TargetType="Ellipse"><Setter Property="Fill" Value="{DynamicResource AppSuccessBrush}"/>
                         <Style.Triggers><DataTrigger Binding="{Binding IsDatabaseAvailable}" Value="False"><Setter Property="Fill" Value="{DynamicResource AppDangerBrush}"/></DataTrigger></Style.Triggers>

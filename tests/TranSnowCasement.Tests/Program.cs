@@ -19,6 +19,7 @@ using System.Diagnostics;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using TranSnowCasement.Controls;
@@ -33,6 +34,8 @@ var layoutPath = Path.Combine(testRoot, "layouts.json");
 try
 {
     CheckShadowDefaultsAndGeometry();
+    CheckParallelReading();
+    RunOnSta(() => CheckEditorHints(Path.Combine(testRoot, "editor-hints")));
     RunOnSta(() => FitsMigrationDialogsWithinWorkArea(Path.Combine(testRoot, "migration-dialogs")));
     ProtectsInvalidAndExternallyEditedEnv(Path.Combine(testRoot, "env-protected"));
     IsolatesMigratedProviderCredentials(Path.Combine(testRoot, "env-isolated-credentials"));
@@ -67,6 +70,7 @@ try
     RunOnSta(() => ReadingHistoryPreservesCurrentTranslationSettings(Path.Combine(testRoot, "history-reading")));
     CleansTranslationReasoningWrappersWithoutChangingContent();
     TranslationServicesCleanOutputsAndPreserveRequests().GetAwaiter().GetResult();
+    ChecksCompatibleProviderEndpoints().GetAwaiter().GetResult();
     ProviderCardConnectionTestsUseUnsavedValuesAndReportFailures().GetAwaiter().GetResult();
     RunOnSta(() => LoadingHistoryDoesNotBlockDispatcher(Path.Combine(testRoot, "history-ui-heartbeat")));
     RunOnSta(() => HistoryKeywordsDebounceAndLatestResultWins(Path.Combine(testRoot, "history-latest-query")));
@@ -89,6 +93,65 @@ finally
     {
         Directory.Delete(testRoot, recursive: true);
     }
+}
+
+static void CheckEditorHints(string folder)
+{
+    var service = new ConfigService(Path.Combine(folder, "config.json"), Path.Combine(folder, ".env"));
+    var window = (Window)Activator.CreateInstance(typeof(TranSnowCasement.MainWindow),
+        BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { service }, null)!;
+    var root = (FrameworkElement)window.Content;
+    window.Resources["InputHint"] = "输入或粘贴要翻译的文本…";
+    window.Resources["ResultHint"] = "Translations appear here";
+    var viewModel = (MainViewModel)window.DataContext;
+    foreach (var panel in new[] { "Input", "Output" })
+    {
+        var editor = (TextBox)window.FindName(panel + "TextBox");
+        var hint = (TextBox)window.FindName(panel + "HintBox");
+        AssertEqual(false, hint.IsHitTestVisible || hint.Focusable || hint.IsTabStop, "Hint cannot intercept editing");
+        foreach (var size in new[] { 14d, 17d, 24d })
+        foreach (var top in new[] { 14d, 6d })
+        {
+            window.Resources["ReadingSize"] = size;
+            window.Resources["ReadingLine"] = size * 1.72;
+            editor.Padding = new Thickness(9, top, 9, 6);
+            root.Measure(new Size(1100, 700));
+            root.Arrange(new Rect(0, 0, 1100, 700));
+            root.UpdateLayout();
+            AssertEqual(Visibility.Visible, hint.Visibility, "Empty panel shows hint");
+            AssertEqual(top, hint.Padding.Top, "Hint follows editor padding");
+            AssertEqual(size, hint.FontSize, "Hint uses reading size");
+            AssertEqual(true, hint.Text.Length > 0, "Hint has localized text");
+            var caret = editor.GetRectFromCharacterIndex(0);
+            var first = hint.GetRectFromCharacterIndex(0);
+            AssertEqual(false, caret.IsEmpty || first.IsEmpty, "Both first lines have layout");
+            AssertEqual(editor.TranslatePoint(caret.TopLeft, root), hint.TranslatePoint(first.TopLeft, root),
+                $"{panel} hint matches caret at size {size}, padding {top}");
+        }
+        editor.SetCurrentValue(TextBox.TextProperty, "Example");
+        AssertEqual(Visibility.Collapsed, hint.Visibility, "Typing hides hint");
+        editor.Clear();
+        AssertEqual(Visibility.Visible, hint.Visibility, "Clearing restores hint");
+        if (panel == "Output")
+        {
+            viewModel.IsLoading = true;
+            AssertEqual(Visibility.Collapsed, hint.Visibility, "Loading replaces result hint");
+            viewModel.IsLoading = false;
+        }
+    }
+    window.Close();
+}
+
+static void CheckParallelReading()
+{
+    var pairs = ParagraphPair.Align("a\r\n \r\nb\nx\n\nc", "甲\n\n乙\n行\n\n丙");
+    AssertEqual(3, pairs.Length, "Blank lines separate paragraphs");
+    AssertEqual("b\nx", pairs[1].Source, "Single line breaks are preserved");
+    AssertEqual("乙\n行", pairs[1].Translation, "Copy uses the matching paragraph");
+    AssertEqual("02", pairs[1].Label, "Paragraph numbers start at one");
+    var whole = ParagraphPair.Align("a\n\nb", "合译一段");
+    AssertEqual(1, whole.Length, "Unequal counts fall back to an intact pair");
+    AssertEqual("a\n\nb", whole[0].Source, "Fallback preserves every source paragraph");
 }
 
 static void PreservesInvalidLayoutFile(string layoutPath)
@@ -965,6 +1028,14 @@ static void CleansTranslationReasoningWrappersWithoutChangingContent()
     }
 }
 
+static void AssertChatRequest(JsonElement payload, bool stream)
+{
+    var fields = payload.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal);
+    AssertEqual("messages,model,stream", string.Join(",", fields),
+        "Compatible models must use their own sampling defaults, including temperature");
+    AssertEqual(stream, payload.GetProperty("stream").GetBoolean(), "Chat request uses the requested response mode");
+}
+
 static async Task TranslationServicesCleanOutputsAndPreserveRequests()
 {
     const string source = "# Source\n\n<p>If a < b, keep **format**.</p>\n```csharp\nreturn x > 0;\n```";
@@ -988,7 +1059,7 @@ static async Task TranslationServicesCleanOutputsAndPreserveRequests()
     static async Task VerifyResponse(bool openAi, string responseJson, string? expectedTranslation, string sourceText)
     {
         ITranslationService service = openAi
-            ? new OpenAiCompatibleService("https://translation.invalid/v1", "test-key")
+            ? new OpenAiCompatibleService("https://translation.invalid/tenant/v1/chat/completions?version=1", "test-key")
             : new OllamaService("https://translation.invalid");
         using var handler = new StubTranslationHttpHandler(responseJson);
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://translation.invalid/v1/") };
@@ -1015,6 +1086,10 @@ static async Task TranslationServicesCleanOutputsAndPreserveRequests()
         string userPrompt;
         if (openAi)
         {
+            AssertChatRequest(payload, stream: false);
+            AssertEqual("https://translation.invalid/tenant/v1/chat/completions?version=1", handler.RequestUri,
+                "Full chat endpoint and query are preserved");
+            AssertEqual("Bearer test-key", handler.Authorization, "Translation sends the configured credential");
             var messages = payload.GetProperty("messages");
             AssertEqual("system", messages[0].GetProperty("role").GetString(), "OpenAI uses system instructions");
             AssertEqual("user", messages[1].GetProperty("role").GetString(), "OpenAI sends source as user content");
@@ -1048,6 +1123,31 @@ static async Task TranslationServicesCleanOutputsAndPreserveRequests()
             AssertEqual(false, string.IsNullOrWhiteSpace(result.Error), $"{label} invalid output has a feedback error");
             AssertEqual(string.Empty, result.TranslatedText, $"{label} does not return reasoning as a translation");
         }
+    }
+}
+
+static async Task ChecksCompatibleProviderEndpoints()
+{
+    var endpoints = ProviderBrand.All
+        .Where(brand => brand.Protocol == TranslationProviderTypes.OpenAiCompatible && brand.BaseUrl.Length > 0)
+        .Select(brand => (BaseUrl: brand.BaseUrl, Expected: brand.BaseUrl.TrimEnd('/') + "/chat/completions"))
+        .Append(("https://gateway.invalid/", "https://gateway.invalid/v1/chat/completions"))
+        .Append(("https://gateway.invalid/tenant/", "https://gateway.invalid/tenant/v1/chat/completions"))
+        .Append(("https://gateway.invalid/v3/?api-version=2#fragment", "https://gateway.invalid/v3/chat/completions?api-version=2"))
+        .Append(("https://gateway.invalid/chat/completions/", "https://gateway.invalid/chat/completions"));
+    foreach (var (baseUrl, expected) in endpoints)
+    {
+        var provider = new TranslationProviderConfig
+        {
+            ProviderType = TranslationProviderTypes.OpenAiCompatible, BaseUrl = baseUrl, Model = "mock-model"
+        };
+        using var handler = new StubTranslationHttpHandler("{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}");
+        using var client = new HttpClient(handler);
+        var result = await ProviderConnectionTester.TestAsync(provider, httpClient: client);
+        AssertEqual(true, result.IsSuccess, $"Mock connection to {baseUrl}");
+        AssertEqual(expected, handler.RequestUri, $"Chat endpoint for {baseUrl}");
+        using var body = JsonDocument.Parse(handler.RequestBodies.Single());
+        AssertChatRequest(body.RootElement, stream: false);
     }
 }
 
@@ -1089,6 +1189,7 @@ static async Task ProviderCardConnectionTestsUseUnsavedValuesAndReportFailures()
         using (var payload = JsonDocument.Parse(body!))
         {
             AssertEqual(provider.Model, payload.RootElement.GetProperty("model").GetString(), "Card test sends the unsaved model");
+            if (!ollama) AssertChatRequest(payload.RootElement, stream: false);
             AssertEqual(false, payload.RootElement.GetProperty("stream").GetBoolean(), "Card test requests a complete response");
             var prompt = ollama
                 ? payload.RootElement.GetProperty("prompt").GetString()
@@ -1265,6 +1366,7 @@ static void TranslatesWithoutDatabase(string folder)
     AssertEqual(true, vm.PrioritizeDatabaseQuery, "Offline mode preserves the database-first preference");
     vm.TranslateCommand.ExecuteAsync(null).GetAwaiter().GetResult();
     AssertEqual(1, translator.Calls, "Offline translation reaches the provider despite the database-first preference");
+    AssertEqual(true, vm.CanCompare, "An offline translation can be compared");
     AssertEqual("Synthetic translation output.", vm.OutputText, "Offline result appears without reading or writing a history service");
     AssertEqual(0, vm.HistoryItems.Count, "Offline translations do not create history records");
 }
@@ -1473,6 +1575,10 @@ static void ReadingHistoryPreservesCurrentTranslationSettings(string folder)
         vm.SelectedHistoryItem = history;
         AssertEqual(history.SourceText, vm.InputText, "History selection displays stored source text");
         AssertEqual(expectedTranslation, vm.OutputText, "History selection displays clean translation or explicit empty-record feedback");
+        AssertEqual(expectedTranslation != "此记录未包含有效译文。", vm.CanCompare, "Only completed records can be compared");
+        vm.InputText += "!";
+        AssertEqual(false, vm.CanCompare, "Edited source must not be paired with stale output");
+        vm.InputText = history.SourceText;
         AssertEqual(storedHistory, JsonSerializer.Serialize(history), "History display cleanup never rewrites the stored history item");
         AssertEqual(0, translationService.Calls, "Reading history never invokes a translation provider");
         AssertEqual(providerBefore, vm.CurrentProviderName, "Reading history preserves current provider");
@@ -1873,7 +1979,14 @@ static async Task ChecksStreamResponses()
             if (firstPreview != null) AssertEqual(firstPreview, chunks.First(), "Separate reasoning channel supports incremental preview");
             AssertEqual(true, chunks.All(part => expected?.StartsWith(part, StringComparison.Ordinal) == true),
                 "No preamble, partial marker, or thinking may reach the preview");
-            AssertEqual(true, handler.RequestBodies.Single().Contains("\"stream\":true"), "Requests stream");
+            using var body = JsonDocument.Parse(handler.RequestBodies.Single());
+            if (ollama) AssertEqual(true, body.RootElement.GetProperty("stream").GetBoolean(), "Requests stream");
+            else
+            {
+                AssertChatRequest(body.RootElement, stream: true);
+                AssertEqual("https://translation.invalid/v1/chat/completions", handler.RequestUri, "Chat endpoint under /v1");
+                AssertEqual<string?>(null, handler.Authorization, "Keyless providers receive no empty Bearer header");
+            }
         }
     }
 }
@@ -1882,6 +1995,8 @@ sealed class StubTranslationHttpHandler : HttpMessageHandler
 {
     private readonly string _responseJson;
     public List<string> RequestBodies { get; } = new();
+    public string? RequestUri { get; private set; }
+    public string? Authorization { get; private set; }
 
     private readonly string _type;
     public StubTranslationHttpHandler(string responseJson, string type = "application/json")
@@ -1892,6 +2007,8 @@ sealed class StubTranslationHttpHandler : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        RequestUri = request.RequestUri?.AbsoluteUri;
+        Authorization = request.Headers.Authorization?.ToString();
         RequestBodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
         return new HttpResponseMessage(HttpStatusCode.OK)
         {

@@ -120,6 +120,23 @@ namespace TranSnowCasement
         private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (QuickPopup.IsOpen)
+            {
+                if (key == Key.Escape) { CloseQuickTools(sender, e); e.Handled = true; }
+                return;
+            }
+            if (key == Key.D && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                Compare_Click(sender, e);
+                e.Handled = true;
+                return;
+            }
+            if (Reader.IsVisible && PairList.IsKeyboardFocusWithin && key is Key.Up or Key.Down)
+            {
+                SelectPair(PairList.SelectedIndex + (key == Key.Up ? -1 : 1));
+                e.Handled = true;
+                return;
+            }
             if (key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && _viewModel != null)
             {
                 _viewModel.IsHistoryVisible = true;
@@ -140,9 +157,9 @@ namespace TranSnowCasement
                     }
                 }
 
-                if (LayoutButton.IsChecked == true)
+                if (LayoutPopup.IsOpen)
                 {
-                    LayoutButton.IsChecked = false;
+                    LayoutPopup.IsOpen = false;
                     LayoutButton.Focus();
                     return;
                 }
@@ -154,6 +171,8 @@ namespace TranSnowCasement
                     return;
                 }
 
+                if (InputOutputSplitter.IsDragging) { InputOutputSplitter.CancelDrag(); return; }
+                if (Reader.IsVisible) { SetReading(false); return; }
                 SaveWindowState();
                 Hide();
             }
@@ -179,7 +198,10 @@ namespace TranSnowCasement
 
         private void FitWorkspace()
         {
-            var narrow = WorkArea.ActualWidth < 670;
+            // Keep the toolbar reachable when a wide history column is restored on a smaller screen.
+            HistoryColumn.MaxWidth = Math.Max(264, ActualWidth - 460);
+            var narrow = WorkArea.ActualWidth < (LocalizationService.CurrentLanguage == "en-US" ? 810 : 690);
+            CompareLabel.Visibility = WorkArea.ActualWidth < 565 ? Visibility.Collapsed : Visibility.Visible;
             WorkspaceTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             HistoryTitle.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             StatusGroup.Visibility = WorkArea.ActualWidth < 476 ? Visibility.Collapsed : Visibility.Visible;
@@ -194,9 +216,11 @@ namespace TranSnowCasement
         private void SetPanelTools(bool stacked)
         {
             var width = WorkArea.ActualWidth;
-            var tight = stacked ? width < 545 : OutputCard.ActualWidth < 325;
+            var tight = stacked ? width < 550 : OutputCard.ActualWidth < 340;
+            TextSizeButton.Visibility = (stacked ? width < 460 : OutputCard.ActualWidth < 288)
+                ? Visibility.Collapsed : Visibility.Visible;
             CopyLabel.Visibility = tight ? Visibility.Collapsed : Visibility.Visible;
-            InputCount.Visibility = OutputCount.Visibility = (stacked ? width < 510 : OutputCard.ActualWidth < 265)
+            InputCount.Visibility = OutputCount.Visibility = (stacked ? width < 530 : OutputCard.ActualWidth < 310)
                 ? Visibility.Collapsed : Visibility.Visible;
             InputRidge.Height = OutputRidge.Height = stacked ? 54 : 110;
             AutoLabel.HorizontalAlignment = TargetLanguage.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
@@ -223,6 +247,7 @@ namespace TranSnowCasement
             if (_viewModel == null || sender is not Button { Tag: string id }) return;
             var preset = _viewModel.LayoutPresets.FirstOrDefault(p => p.Id == id);
             if (preset == null) return;
+            SetReading(false);
             if (id == "compare-horizontal-history" && WorkArea.ActualWidth < 550)
                 WindowStateService.ApplyLayoutSize(this, preset.WindowWidth, preset.WindowHeight);
             if (_viewModel.ActiveLayoutPreset == preset) ApplyLayout(preset, true);
@@ -246,9 +271,7 @@ namespace TranSnowCasement
             {
                 bool selected = button.Tag as string == id;
                 button.SetResourceReference(ForegroundProperty, selected ? "AppAccentBrush" : "AppMutedTextBrush");
-                Controls.DepthBorder.SetLevel(button, selected ? Controls.Elevation.Low : Controls.Elevation.Flat);
-                if (selected) button.SetResourceReference(BackgroundProperty, "AppCardBrush");
-                else button.ClearValue(BackgroundProperty);
+                if (selected) PositionLens(button, true);
                 button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
             }
         }
@@ -258,6 +281,8 @@ namespace TranSnowCasement
         private void UpdateStatus()
         {
             if (_viewModel is not { } vm) return;
+            WaitLayer.Visibility = vm.IsLoading && string.IsNullOrEmpty(vm.OutputText) ? Visibility.Visible : Visibility.Collapsed;
+            if (WaitLayer.IsVisible) WaitDots.Refresh();
             bool failed = vm.OutputText?.StartsWith("Error:", StringComparison.Ordinal) == true;
             string status = vm.IsLoading ? "Working" : failed ? "Failed" : string.IsNullOrWhiteSpace(vm.OutputText) ? "Ready" : "Finished";
             LayoutIndicator.SetResourceReference(TextBlock.TextProperty, status);
@@ -296,6 +321,11 @@ namespace TranSnowCasement
         {
             var cfg = ConfigService.CloneConfig(_configService.CurrentConfig);
             cfg.ThemeMode = Resources["TranSnowUsesDarkPalette"] is true ? "Light" : "Dark";
+            SaveAppearance(cfg);
+        }
+
+        private void SaveAppearance(AppConfig cfg)
+        {
             if (_configService.CommitConfig(cfg, out var error) == ConfigSaveResult.Failed)
             {
                 MessageBox.Show(this, error, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -321,7 +351,7 @@ namespace TranSnowCasement
             if (_viewModel is not { IsLoading: false } vm || string.IsNullOrWhiteSpace(vm.OutputText) || vm.OutputText.StartsWith("Error:")) return;
             var previous = vm.InputText;
             vm.InputText = vm.OutputText;
-            vm.OutputText = previous;
+            vm.SetCompletedPair(vm.InputText, previous);
             vm.SelectedTargetLanguage = previous.Any(c => c >= 0x3040 && c <= 0x30ff) ? "Japanese"
                 : previous.Any(c => c >= 0x4e00 && c <= 0x9fff) ? "Chinese" : "English";
         }
@@ -424,6 +454,7 @@ namespace TranSnowCasement
 
             if (e.PropertyName is "IsLoading" or "OutputText" or "InputText")
             {
+                if (Reader.Visibility == Visibility.Visible) SetReading(false);
                 if (_viewModel?.IsLoading == false && e.PropertyName != "IsLoading") _elapsed.Reset();
                 UpdateStatus();
                 if (e.PropertyName == "IsLoading" && _viewModel?.IsLoading == false && ThemeService.Motion)
@@ -506,6 +537,7 @@ namespace TranSnowCasement
                 Grid.SetRow(InputOutputSplitter, 0);
                 Grid.SetColumn(InputOutputSplitter, 1);
                 Grid.SetRowSpan(InputOutputSplitter, 3);
+                Grid.SetColumnSpan(InputOutputSplitter, 1);
                 InputOutputSplitter.HorizontalAlignment = HorizontalAlignment.Center;
                 InputOutputSplitter.VerticalAlignment = VerticalAlignment.Stretch;
                 InputOutputSplitter.ResizeDirection = GridResizeDirection.Columns;
@@ -759,6 +791,7 @@ namespace TranSnowCasement
 
         private void InputOutputSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
         {
+            RatioBadge.Visibility = Visibility.Collapsed;
         }
 
         private void HistoryCalendar_SelectedDatesChanged(object sender, SelectionChangedEventArgs e)
@@ -777,7 +810,11 @@ namespace TranSnowCasement
 
         private void LayoutPreset_Click(object sender, RoutedEventArgs e)
         {
-            LayoutButton.IsChecked = false;
+            LayoutPopup.IsOpen = false;
+            if (sender is not Button { DataContext: LayoutPreset preset } || _viewModel == null) return;
+            SetReading(false);
+            if (_viewModel.ActiveLayoutPreset == preset) ApplyLayout(preset, true);
+            else _viewModel.ApplyLayoutCommand.Execute(preset);
         }
 
         private void SaveLayout_Click(object sender, RoutedEventArgs e)
@@ -795,7 +832,7 @@ namespace TranSnowCasement
 
             if (_viewModel.SaveCustomLayout(CaptureCurrentLayout(), name))
             {
-                LayoutButton.IsChecked = false;
+                LayoutPopup.IsOpen = false;
             }
         }
 
@@ -803,7 +840,7 @@ namespace TranSnowCasement
         {
             if (_viewModel?.UpdateActiveCustomLayout(CaptureCurrentLayout()) == true)
             {
-                LayoutButton.IsChecked = false;
+                LayoutPopup.IsOpen = false;
             }
         }
 
@@ -822,7 +859,7 @@ namespace TranSnowCasement
 
             if (_viewModel.RenameActiveCustomLayout(name))
             {
-                LayoutButton.IsChecked = false;
+                LayoutPopup.IsOpen = false;
             }
         }
 
@@ -836,7 +873,7 @@ namespace TranSnowCasement
             var result = MessageBox.Show(this, $"Delete layout \"{_viewModel.ActiveLayoutPreset.Name}\"?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result == MessageBoxResult.Yes && _viewModel.DeleteActiveCustomLayout())
             {
-                LayoutButton.IsChecked = false;
+                LayoutPopup.IsOpen = false;
             }
         }
 
@@ -850,7 +887,7 @@ namespace TranSnowCasement
             var result = MessageBox.Show(this, "Reset all custom layouts?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result == MessageBoxResult.Yes && _viewModel.ResetCustomLayouts())
             {
-                LayoutButton.IsChecked = false;
+                LayoutPopup.IsOpen = false;
             }
         }
 
